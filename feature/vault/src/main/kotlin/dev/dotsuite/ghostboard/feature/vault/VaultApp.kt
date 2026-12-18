@@ -1,0 +1,174 @@
+package dev.dotsuite.ghostboard.feature.vault
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.dotsuite.ghostboard.core.data.GhostHost
+import dev.dotsuite.ghostboard.core.data.HistoryRepository
+import dev.dotsuite.ghostboard.core.data.VaultRepository
+import dev.dotsuite.ghostboard.core.ui.GhostColors
+import dev.dotsuite.ghostboard.core.ui.GhostHeader
+import dev.dotsuite.ghostboard.feature.history.HistoryScreen
+import dev.dotsuite.ghostboard.feature.lock.BiometricAuthenticator
+import dev.dotsuite.ghostboard.feature.lock.RecoveryKitScreen
+import kotlinx.coroutines.launch
+
+private enum class Tab { HISTORY, VAULT }
+
+private sealed interface Route {
+    data object Main : Route
+    data class Detail(val id: String) : Route
+    data class Edit(val id: String?) : Route
+
+    /** Sends a clip to the Vault. The clip is removed once the secret is saved. */
+    data class FromClip(val clipId: String) : Route
+    data object Settings : Route
+    data object ChangePassword : Route
+    data object NewRecoveryKit : Route
+}
+
+/** Route state only holds IDs, and all of it is discarded when the app locks. */
+@Composable
+fun VaultApp(
+    host: GhostHost,
+    repository: VaultRepository,
+    history: HistoryRepository,
+    authenticator: BiometricAuthenticator,
+    versionName: String,
+    reviewTokens: Boolean = false,
+    onReminders: () -> Unit = {},
+) {
+    val lockManager = host.lockManager
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val clipboard = remember { SecureClipboard(context.applicationContext) }
+    var route by remember { mutableStateOf<Route>(Route.Main) }
+    var tab by remember { mutableStateOf(if (reviewTokens) Tab.VAULT else Tab.HISTORY) }
+
+    BackHandler(enabled = route != Route.Main) {
+        route = when (val current = route) {
+            is Route.Edit -> current.id?.let(Route::Detail) ?: Route.Main
+            Route.ChangePassword, Route.NewRecoveryKit -> Route.Settings
+            else -> Route.Main
+        }
+    }
+
+    when (val current = route) {
+        Route.Main -> Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+            GhostHeader {
+                // An icon, not text: a text button pushed Settings off narrow screens.
+                IconButton(onClick = onReminders, modifier = Modifier.testTag("reminders")) {
+                    Icon(Icons.Default.Notifications, stringResource(R.string.token_reminders), tint = GhostColors.Muted)
+                }
+                IconButton(onClick = lockManager::lock, modifier = Modifier.testTag("lock")) {
+                    Icon(Icons.Default.Lock, stringResource(R.string.lock), tint = GhostColors.Muted)
+                }
+                IconButton(onClick = { route = Route.Settings }, modifier = Modifier.testTag("settings")) {
+                    Icon(Icons.Default.Settings, stringResource(R.string.settings), tint = GhostColors.Muted)
+                }
+            }
+            val clips by history.items.collectAsState()
+            val records by repository.records.collectAsState()
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            ) {
+                FilterChip(
+                    selected = tab == Tab.HISTORY,
+                    onClick = { tab = Tab.HISTORY },
+                    label = { Text("${stringResource(R.string.tab_history)}  ${clips.size}") },
+                    modifier = Modifier.testTag("tab_history"),
+                )
+                FilterChip(
+                    selected = tab == Tab.VAULT,
+                    onClick = { tab = Tab.VAULT },
+                    label = { Text("${stringResource(R.string.tab_vault)}  ${records.size}") },
+                    modifier = Modifier.testTag("tab_vault"),
+                )
+            }
+            when (tab) {
+                Tab.HISTORY -> HistoryScreen(
+                    history = history,
+                    onCopy = clipboard::copyPlain,
+                    onSendToVault = { route = Route.FromClip(it.id) },
+                )
+                Tab.VAULT -> VaultListScreen(
+                    initialFilter = if (reviewTokens) "token" else null,
+                    repository = repository,
+                    onOpen = { route = Route.Detail(it) },
+                    onAdd = { route = Route.Edit(null) },
+                )
+            }
+        }
+        is Route.Detail -> VaultDetailScreen(
+            repository = repository,
+            id = current.id,
+            clipboard = clipboard,
+            onEdit = { route = Route.Edit(current.id) },
+            onClose = { route = Route.Main },
+        )
+        is Route.Edit -> VaultEditScreen(
+            repository = repository,
+            id = current.id,
+            onDone = { savedId -> route = Route.Detail(savedId) },
+            onCancel = { route = current.id?.let(Route::Detail) ?: Route.Main },
+        )
+        is Route.FromClip -> {
+            val clip = remember(current.clipId) { history.items.value.firstOrNull { it.id == current.clipId } }
+            VaultEditScreen(
+                repository = repository,
+                id = null,
+                initialSecret = clip?.text.orEmpty(),
+                onDone = { savedId ->
+                    scope.launch { history.delete(current.clipId) }
+                    tab = Tab.VAULT
+                    route = Route.Detail(savedId)
+                },
+                onCancel = { route = Route.Main },
+            )
+        }
+        Route.Settings -> SettingsScreen(
+            host = host,
+            lockManager = lockManager,
+            repository = repository,
+            authenticator = authenticator,
+            versionName = versionName,
+            onChangePassword = { route = Route.ChangePassword },
+            onNewRecoveryKit = { route = Route.NewRecoveryKit },
+            onClose = { route = Route.Main },
+        )
+        Route.ChangePassword -> ChangePasswordScreen(
+            lockManager = lockManager,
+            onDone = { route = Route.Settings },
+        )
+        Route.NewRecoveryKit -> RecoveryKitScreen(
+            lockManager = lockManager,
+            onCancel = { route = Route.Settings },
+            onConfirmed = { route = Route.Settings },
+        )
+    }
+}

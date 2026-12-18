@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_history">البحث في النصوص…</string>
+    <string name="history_stats">الإجمالي: %1$d  ·  📌 %2$d</string>
+    <string name="history_empty">لا يوجد شيء بعد. فعّل كيبورد DotGhostBoard أو شارك نصًا مع التطبيق، وسيظهر هنا ما تنسخه.</string>
+    <string name="history_no_results">لا توجد عناصر مطابقة.</string>
+    <string name="clear_history">مسح السجل</string>
+    <string name="clear_history_title">مسح السجل؟</string>
+    <string name="clear_history_body">سيُحذف كل شيء من هذا الجهاز ما عدا العناصر المثبتة، ولا يمكن التراجع عن ذلك.</string>
+    <string name="cancel">إلغاء</string>
+    <string name="badge_text">نص</string>
+    <string name="pin">تثبيت</string>
+    <string name="send_to_vault">إرسال إلى الخزنة</string>
+    <string name="delete">حذف</string>
+    <string name="copy">نسخ</string>
+</resources>

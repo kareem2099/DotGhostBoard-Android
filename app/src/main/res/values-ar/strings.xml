@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_clipboard">الحافظة</string>
+    <string name="source_shared">تطبيق آخر</string>
+    <string name="captured">حُفظ في DotGhostBoard</string>
+    <string name="tile_label">حفظ الحافظة</string>
+    <string name="offer_title">حفظ في الخزنة؟</string>
+    <string name="offer_body">يبدو هذا النص من %1$s كلمة مرور أو سرًا. لن يُحفظ إلا إذا اخترت ذلك.</string>
+    <string name="offer_save">حفظ</string>
+    <string name="offer_decline">ليس الآن</string>
+    <string name="keyboard_unlock_title">الفتح لاستخدام الكيبورد</string>
+    <string name="keyboard_unlock_password">استخدام كلمة المرور</string>
+    <string name="offer_channel">عروض حفظ كلمات المرور</string>
+    <string name="offer_notification_title">حفظ كلمة مرور من %1$s؟</string>
+    <string name="offer_notification_body">تُحفظ في الخزنة فقط إذا اخترت حفظ.</string>
+    <string name="capture_failed">تعذّر الحفظ. افتح التطبيق وافتح قفل الخزنة ثم أعد النسخ.</string>
+    <string name="capture_skipped">لم يُحفظ شيء.</string>
+    <string name="reminders">تنبيهات التوكنات</string>
+    <string name="token_expired">انتهت صلاحية توكن. راجع خزنتك.</string>
+    <string name="token_soon">تنتهي صلاحية توكن خلال ٢٤ ساعة.</string>
+    <string name="review_local">مراجعة توكنات خزنة الموبايل</string>
+    <string name="enable_reminders">تفعيل الإشعارات</string>
+    <string name="laptop_help">للتذكيرات المنقولة من اللاب، راجع التوكن على اللاب. بعد التجديد امسح الكود الجديد أو ألغِ التذكير هنا.</string>
+    <string name="scan_reminder">مسح كود اللاب بالكاميرا</string>
+    <string name="reminder_code">كود التذكير</string>
+    <string name="save_reminder">حفظ موعد الانتهاء</string>
+    <string name="reminder_saved">تم حفظ الموعد على الموبايل.</string>
+    <string name="point_at_reminder">وجّه الكاميرا لكود التذكير على اللاب. القراءة تلقائية.</string>
+    <string name="wrong_reminder_qr">وجّه الكاميرا لكود Phone reminder من DotGhostBoard على اللاب.</string>
+    <string name="camera_denied">اسمح باستخدام الكاميرا من إعدادات التطبيق للمسح، أو الصق كود التذكير بالأسفل.</string>
+    <string name="camera_unavailable">الكاميرا غير متاحة. جرّب مرة أخرى أو الصق كود التذكير.</string>
+    <string name="laptop_entry">اللاب · %1$s · %2$s</string>
+    <string name="cancel_reminder">إلغاء التذكير</string>
+</resources>

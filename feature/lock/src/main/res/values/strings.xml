@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="show">Show</string>
+    <string name="hide">Hide</string>
+    <string name="back">Back</string>
+    <string name="strength_weak">Strength: weak</string>
+    <string name="strength_fair">Strength: fair</string>
+    <string name="strength_good">Strength: good</string>
+    <string name="strength_strong">Strength: strong</string>
+
+    <string name="password">Password</string>
+    <string name="new_password">New password</string>
+    <string name="confirm_password">Confirm password</string>
+    <string name="password_too_short">Use at least %1$d characters.</string>
+    <string name="passwords_do_not_match">The passwords don\'t match.</string>
+    <string name="out_of_memory">This device doesn\'t have enough free memory right now. Close other apps and try again.</string>
+
+    <string name="setup_title">Create your Vault</string>
+    <string name="setup_body">Your password encrypts everything on this device. It never leaves the phone.</string>
+    <string name="setup_warning">Nobody can reset this password for you. Without it or your Recovery Kit, your data can\'t be recovered.</string>
+    <string name="create_vault">Create Vault</string>
+
+    <string name="unlock_title">Session locked</string>
+    <string name="unlock">Unlock</string>
+    <string name="unlock_with_biometric">Unlock with biometrics</string>
+    <string name="biometric_prompt_title">Unlock DotGhostBoard</string>
+    <string name="use_password">Use password</string>
+    <string name="wrong_password">Wrong password.</string>
+    <string name="retry_wait">Too many attempts. Try again in %1$d seconds.</string>
+    <string name="biometric_changed">Biometrics changed on this device, so biometric unlock was turned off. Enter your password, then turn it on again in Settings.</string>
+    <string name="forgot_password">Forgot your password?</string>
+
+    <string name="recovery_entry_title">Use your Recovery Kit</string>
+    <string name="recovery_entry_body">Enter the Recovery Key you wrote down. You\'ll choose a new password next.</string>
+    <string name="recovery_key">Recovery Key</string>
+    <string name="recovery_typo">That key has a typo. Check each group and try again.</string>
+    <string name="recovery_wrong">This isn\'t the current Recovery Key for this Vault.</string>
+    <string name="recovery_continue">Continue</string>
+
+    <string name="reset_title">Choose a new password</string>
+    <string name="save_password">Save password</string>
+
+    <string name="kit_title">Your Recovery Kit</string>
+    <string name="kit_body">Write this key on paper and keep it somewhere safe. It\'s the only way back in if you forget your password. It won\'t be shown again.</string>
+    <string name="kit_warning">Anyone with this key can open your Vault. Don\'t photograph it or save it in a note.</string>
+    <string name="kit_written">I wrote it down</string>
+    <string name="kit_check">To confirm, enter group %1$d of your key, counting from the start.</string>
+    <string name="kit_group_label">Group %1$d</string>
+    <string name="kit_mismatch">That doesn\'t match. Check what you wrote down.</string>
+    <string name="kit_confirm">Confirm</string>
+    <string name="kit_show_again">Show the key again</string>
+    <string name="kit_cancel">Cancel and keep my current kit</string>
+
+    <string name="corrupted_title">Unlock data is damaged</string>
+    <string name="corrupted_body">DotGhostBoard can\'t read its unlock data, so it can\'t open the Vault. Nothing has been deleted. To start again, reinstall the app and import your latest .vault backup.</string>
+</resources>

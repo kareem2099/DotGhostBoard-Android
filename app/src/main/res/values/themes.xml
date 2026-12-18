@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DotGhostBoard" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ghost_background</item>
+    </style>
+
+    <style name="Theme.DotGhostBoard.Translucent" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <color name="ghost_background">#0F0F0F</color>
+    <color name="ghost_green">#00FF41</color>
+</resources>

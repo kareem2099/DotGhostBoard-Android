@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtype_english">الإنجليزية</string>
+    <string name="subtype_arabic">العربية</string>
+    <string name="key_shift">حروف كبيرة</string>
+    <string name="key_delete">حذف</string>
+    <string name="key_space">مسافة</string>
+    <string name="key_enter">إدخال</string>
+    <string name="key_language">تغيير اللغة</string>
+    <string name="key_choose_keyboard">اختيار الكيبورد</string>
+    <string name="strip_locked">🔒 افتح القفل لاستخدام النصوص والخزنة</string>
+    <string name="strip_empty">📋 يظهر هنا ما تنسخه</string>
+    <string name="strip_vault">🔐 الخزنة</string>
+    <string name="strip_save_password">🔐 حفظ كلمة المرور</string>
+    <string name="strip_generate_password">⚡ توليد</string>
+    <string name="offer_question">حفظ كلمة مرور من %1$s؟</string>
+    <string name="offer_save">حفظ</string>
+    <string name="offer_not_now">ليس الآن</string>
+    <string name="offer_never">أبدًا هنا</string>
+    <string name="offer_saved">✓ حُفظت في الخزنة</string>
+    <string name="vault_search_hint">اكتب للبحث في الخزنة</string>
+    <string name="vault_none">لا توجد أسرار مطابقة</string>
+    <string name="vault_close">✕ إغلاق</string>
+    <string name="vault_confirm_non_password">⚠ اضغط مجددًا للإدخال: %1$s</string>
+    <string name="key_dev">مفاتيح المطورين</string>
+</resources>

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "**" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v4
+
+    - name: Test and build
+      run: ./gradlew :core:crypto:test :core:clipboard:test :feature:keyboard:testDebugUnitTest :feature:vault:testDebugUnitTest lintOfflineDebug assembleOfflineRelease assembleFullRelease
+
+    - name: Check offline permissions
+      run: bash scripts/check-offline-permissions.sh

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">DotGhostBoard</string>
+    <string name="source_clipboard">the clipboard</string>
+    <string name="source_shared">another app</string>
+    <string name="captured">Saved to DotGhostBoard</string>
+    <string name="tile_label">Save clipboard</string>
+    <string name="offer_title">Save to the Vault?</string>
+    <string name="offer_body">This text from %1$s looks like a password or secret. It won\'t be saved unless you choose to.</string>
+    <string name="offer_save">Save</string>
+    <string name="offer_decline">Not now</string>
+    <string name="keyboard_unlock_title">Unlock for the keyboard</string>
+    <string name="keyboard_unlock_password">Use password</string>
+    <string name="offer_channel">Password save offers</string>
+    <string name="offer_notification_title">Save password from %1$s?</string>
+    <string name="offer_notification_body">Saved to the Vault only if you choose Save.</string>
+    <string name="capture_failed">Could not save. Open the app, unlock the Vault and retry the copy.</string>
+    <string name="capture_skipped">Nothing was saved.</string>
+    <string name="reminders">Token reminders</string>
+    <string name="token_expired">A token has expired. Review your Vault.</string>
+    <string name="token_soon">A token expires within 24 hours.</string>
+    <string name="review_local">Review tokens in my phone Vault</string>
+    <string name="enable_reminders">Enable notifications</string>
+    <string name="laptop_help">For laptop reminders, review the token on your laptop. Scan its code again after renewal, or cancel the reminder here.</string>
+    <string name="scan_reminder">Scan laptop QR</string>
+    <string name="reminder_code">Reminder code</string>
+    <string name="save_reminder">Save deadline</string>
+    <string name="reminder_saved">Deadline saved on this phone.</string>
+    <string name="point_at_reminder">Point at the reminder QR on your laptop. It scans automatically.</string>
+    <string name="wrong_reminder_qr">Use the Phone reminder QR from DotGhostBoard on your laptop.</string>
+    <string name="camera_denied">Allow camera access in app settings to scan, or paste the reminder code below.</string>
+    <string name="camera_unavailable">Camera unavailable. Try again or paste the reminder code.</string>
+    <string name="laptop_entry">Laptop · %1$s · %2$s</string>
+    <string name="cancel_reminder">Cancel reminder</string>
+</resources>

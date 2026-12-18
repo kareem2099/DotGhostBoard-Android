@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_name">DotGhostBoard</string>
+    <string name="subtype_english">English</string>
+    <string name="subtype_arabic">Arabic</string>
+    <string name="key_shift">Shift</string>
+    <string name="key_delete">Delete</string>
+    <string name="key_space">Space</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_language">Change language</string>
+    <string name="key_choose_keyboard">Choose keyboard</string>
+    <string name="strip_locked">🔒 Unlock to use clips and Vault</string>
+    <string name="strip_empty">📋 Copied text appears here</string>
+    <string name="strip_vault">🔐 Vault</string>
+    <string name="strip_save_password">🔐 Save password</string>
+    <string name="strip_generate_password">⚡ Generate</string>
+    <string name="offer_question">Save password from %1$s?</string>
+    <string name="offer_save">Save</string>
+    <string name="offer_not_now">Not now</string>
+    <string name="offer_never">Never here</string>
+    <string name="offer_saved">✓ Saved to Vault</string>
+    <string name="vault_search_hint">Type to search the Vault</string>
+    <string name="vault_none">No matching secrets</string>
+    <string name="vault_close">✕ Close</string>
+    <string name="vault_confirm_non_password">⚠ Tap again to insert: %1$s</string>
+    <string name="key_dev">Dev keys</string>
+</resources>

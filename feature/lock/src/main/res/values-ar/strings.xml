@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="show">إظهار</string>
+    <string name="hide">إخفاء</string>
+    <string name="back">رجوع</string>
+    <string name="strength_weak">القوة: ضعيفة</string>
+    <string name="strength_fair">القوة: متوسطة</string>
+    <string name="strength_good">القوة: جيدة</string>
+    <string name="strength_strong">القوة: قوية</string>
+
+    <string name="password">كلمة المرور</string>
+    <string name="new_password">كلمة مرور جديدة</string>
+    <string name="confirm_password">تأكيد كلمة المرور</string>
+    <string name="password_too_short">استخدم %1$d أحرف على الأقل.</string>
+    <string name="passwords_do_not_match">كلمتا المرور غير متطابقتين.</string>
+    <string name="out_of_memory">لا توجد ذاكرة كافية على الجهاز الآن. أغلق التطبيقات الأخرى وحاول مرة ثانية.</string>
+
+    <string name="setup_title">أنشئ خزنتك</string>
+    <string name="setup_body">كلمة المرور تشفّر كل شيء على هذا الجهاز، ولا تخرج من الهاتف أبدًا.</string>
+    <string name="setup_warning">لا يستطيع أحد إعادة تعيين كلمة المرور لك. من دونها ومن دون مفتاح الاسترداد، لا يمكن استرجاع بياناتك.</string>
+    <string name="create_vault">إنشاء الخزنة</string>
+
+    <string name="unlock_title">الجلسة مقفلة</string>
+    <string name="unlock">فتح</string>
+    <string name="unlock_with_biometric">الفتح بالبصمة</string>
+    <string name="biometric_prompt_title">فتح DotGhostBoard</string>
+    <string name="use_password">استخدام كلمة المرور</string>
+    <string name="wrong_password">كلمة المرور غير صحيحة.</string>
+    <string name="retry_wait">محاولات كثيرة. حاول مرة ثانية بعد %1$d ثانية.</string>
+    <string name="biometric_changed">تغيرت البصمات على هذا الجهاز، لذلك أوقفنا الفتح بالبصمة. أدخل كلمة المرور، ثم فعّله من جديد من الإعدادات.</string>
+    <string name="forgot_password">نسيت كلمة المرور؟</string>
+
+    <string name="recovery_entry_title">استخدم مفتاح الاسترداد</string>
+    <string name="recovery_entry_body">أدخل مفتاح الاسترداد الذي كتبته. ستختار كلمة مرور جديدة بعد ذلك.</string>
+    <string name="recovery_key">مفتاح الاسترداد</string>
+    <string name="recovery_typo">في المفتاح خطأ كتابي. راجع كل مجموعة وحاول مرة ثانية.</string>
+    <string name="recovery_wrong">هذا ليس مفتاح الاسترداد الحالي لهذه الخزنة.</string>
+    <string name="recovery_continue">متابعة</string>
+
+    <string name="reset_title">اختر كلمة مرور جديدة</string>
+    <string name="save_password">حفظ كلمة المرور</string>
+
+    <string name="kit_title">مفتاح الاسترداد</string>
+    <string name="kit_body">اكتب هذا المفتاح على ورقة واحفظها في مكان آمن. إنه الطريقة الوحيدة للدخول إذا نسيت كلمة المرور، ولن يظهر مرة ثانية.</string>
+    <string name="kit_warning">أي شخص معه هذا المفتاح يستطيع فتح خزنتك. لا تصوّره ولا تحفظه في ملاحظة.</string>
+    <string name="kit_written">كتبته</string>
+    <string name="kit_check">للتأكيد، أدخل المجموعة رقم %1$d من المفتاح، بالعد من بدايته.</string>
+    <string name="kit_group_label">المجموعة %1$d</string>
+    <string name="kit_mismatch">غير مطابق. راجع ما كتبته.</string>
+    <string name="kit_confirm">تأكيد</string>
+    <string name="kit_show_again">إظهار المفتاح مرة ثانية</string>
+    <string name="kit_cancel">إلغاء والاحتفاظ بالمفتاح الحالي</string>
+
+    <string name="corrupted_title">بيانات الفتح تالفة</string>
+    <string name="corrupted_body">لا يستطيع DotGhostBoard قراءة بيانات الفتح، لذلك لا يمكنه فتح الخزنة. لم يُحذف أي شيء. للبدء من جديد، أعد تثبيت التطبيق واستورد أحدث نسخة احتياطية بصيغة .vault.</string>
+</resources>

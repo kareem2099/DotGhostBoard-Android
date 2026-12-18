@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/kareem2099/DotGhostBoard-Android/blob/main/SECURITY.md
+    about: Report privately by email, not in a public issue.
+  - name: DotGhostBoard for Linux
+    url: https://github.com/kareem2099/DotGhostBoard/issues
+    about: Issues with the Linux app go to its own repository.

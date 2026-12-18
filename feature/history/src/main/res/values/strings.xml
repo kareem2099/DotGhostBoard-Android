@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_history">Search text items…</string>
+    <string name="history_stats">Total: %1$d  ·  📌 %2$d</string>
+    <string name="history_empty">Nothing here yet. Turn on the DotGhostBoard keyboard, or share text to the app, and what you copy will appear here.</string>
+    <string name="history_no_results">No matching items.</string>
+    <string name="clear_history">Clear History</string>
+    <string name="clear_history_title">Clear history?</string>
+    <string name="clear_history_body">Everything except pinned items will be deleted from this device. This can\'t be undone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="badge_text">TEXT</string>
+    <string name="pin">Pin</string>
+    <string name="send_to_vault">Send to Vault</string>
+    <string name="delete">Delete</string>
+    <string name="copy">Copy</string>
+</resources>
