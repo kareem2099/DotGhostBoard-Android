@@ -20,8 +20,8 @@ android {
         applicationId = "dev.dotsuite.ghostboard"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0-alpha01"
+        versionCode = 2
+        versionName = "1.0.0-beta01"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testProguardFiles("benchmark-rules.pro")
     }
@@ -55,6 +55,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
         }
         create("benchmark") {
             initWith(getByName("release"))

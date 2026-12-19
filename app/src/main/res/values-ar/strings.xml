@@ -30,5 +30,7 @@
     <string name="camera_denied">اسمح باستخدام الكاميرا من إعدادات التطبيق للمسح، أو الصق كود التذكير بالأسفل.</string>
     <string name="camera_unavailable">الكاميرا غير متاحة. جرّب مرة أخرى أو الصق كود التذكير.</string>
     <string name="laptop_entry">اللاب · %1$s · %2$s</string>
+    <string name="reminders_back">رجوع</string>
+    <string name="close_scanner">إغلاق الماسح</string>
     <string name="cancel_reminder">إلغاء التذكير</string>
 </resources>

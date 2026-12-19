@@ -80,6 +80,7 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         filterTouchesWhenObscured = true
+        setPadding(dp(2), 0, dp(6), 0)
     }
     private val strip = HorizontalScrollView(context).apply {
         isHorizontalScrollBarEnabled = false
@@ -169,10 +170,19 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         stripRow.removeAllViews()
         when (state) {
             is StripState.Offer -> {
-                stripRow.addView(stripLabel(context.getString(R.string.offer_question, state.title), COLOR_WARNING))
-                stripRow.addView(chip(R.string.offer_save, "offer_save", accent = true, onClick = actions::onOfferSave))
-                stripRow.addView(chip(R.string.offer_not_now, "offer_not_now", onClick = actions::onOfferNotNow))
-                if (state.canNever) stripRow.addView(chip(R.string.offer_never, "offer_never", onClick = actions::onOfferNever))
+                stripRow.addView(
+                    stripLabel(
+                        text = context.getString(R.string.offer_question, state.title),
+                        color = COLOR_WARNING,
+                        maxWidthDp = OFFER_LABEL_MAX_WIDTH_DP,
+                        compact = true,
+                    ),
+                )
+                stripRow.addView(chip(R.string.offer_save, "offer_save", accent = true, compact = true, onClick = actions::onOfferSave))
+                stripRow.addView(chip(R.string.offer_not_now, "offer_not_now", compact = true, onClick = actions::onOfferNotNow))
+                if (state.canNever) {
+                    stripRow.addView(chip(R.string.offer_never, "offer_never", compact = true, onClick = actions::onOfferNever))
+                }
             }
             StripState.Saved -> stripRow.addView(stripLabel(context.getString(R.string.offer_saved), COLOR_GREEN))
             is StripState.Ready -> {
@@ -529,8 +539,13 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         is Key.Page -> "key_page_${key.page}"
     }
 
-    private fun chip(label: Int, tag: String, accent: Boolean = false, onClick: () -> Unit): TextView =
-        textChip(context.getString(label), tag, mono = false, accent = accent, onClick = onClick)
+    private fun chip(
+        label: Int,
+        tag: String,
+        accent: Boolean = false,
+        compact: Boolean = false,
+        onClick: () -> Unit,
+    ): TextView = textChip(context.getString(label), tag, mono = false, accent = accent, compact = compact, onClick = onClick)
 
     private fun textChip(
         text: String,
@@ -538,6 +553,7 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         mono: Boolean,
         accent: Boolean = false,
         warning: Boolean = false,
+        compact: Boolean = false,
         onClick: () -> Unit,
     ): TextView = TextView(context).apply {
         this.text = text
@@ -548,7 +564,7 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         maxWidth = dp(CHIP_MAX_WIDTH_DP)
         gravity = Gravity.CENTER_VERTICAL
         typeface = if (mono) Typeface.MONOSPACE else Typeface.DEFAULT
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 11.5f else 12f)
         setTextColor(
             when {
                 warning -> COLOR_WARNING
@@ -556,7 +572,8 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
                 else -> COLOR_ITEM_TEXT
             },
         )
-        setPadding(dp(10), 0, dp(10), 0)
+        val padH = dp(if (compact) 8 else 10)
+        setPadding(padH, 0, padH, 0)
         background = keyBackground(
             color = when {
                 warning -> COLOR_WARNING_DARK
@@ -574,14 +591,19 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         setOnClickListener { onClick() }
     }
 
-    private fun stripLabel(text: String, color: Int): TextView = TextView(context).apply {
+    private fun stripLabel(
+        text: String,
+        color: Int,
+        maxWidthDp: Int = LABEL_MAX_WIDTH_DP,
+        compact: Boolean = false,
+    ): TextView = TextView(context).apply {
         this.text = text
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
-        maxWidth = dp(LABEL_MAX_WIDTH_DP)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        maxWidth = dp(maxWidthDp)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 11.5f else 12f)
         setTextColor(color)
-        setPadding(dp(8), 0, dp(8), 0)
+        setPadding(dp(if (compact) 6 else 8), 0, dp(if (compact) 4 else 8), 0)
     }
 
     private fun keyBackground(color: Int, radius: Int, stroke: Int): RippleDrawable {
@@ -608,28 +630,29 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         const val CHIP_HEIGHT_DP = 34
         const val CHIP_MAX_WIDTH_DP = 220
         const val LABEL_MAX_WIDTH_DP = 170
+        const val OFFER_LABEL_MAX_WIDTH_DP = 124
         const val WORD_SWIPE_DP = 28
         const val CURSOR_STEP_DP = 14
         const val DELETE_REPEAT_DELAY_MS = 400L
         const val DELETE_REPEAT_MS = 60L
 
-        // The desktop's Ghost Dark palette, from `ui/ghost.qss`.
-        val COLOR_BACKGROUND = Color.parseColor("#0F0F0F")
-        val COLOR_POPUP_BG = Color.parseColor("#121518")
-        val COLOR_KEY = Color.parseColor("#1A1D20")
-        val COLOR_KEY_SPECIAL = Color.parseColor("#151718")
-        val COLOR_KEY_BORDER = Color.parseColor("#25282B")
-        val COLOR_CARD = Color.parseColor("#151718")
-        val COLOR_CARD_BORDER = Color.parseColor("#25282B")
-        val COLOR_TEXT = Color.parseColor("#D8DCDE")
-        val COLOR_ITEM_TEXT = Color.parseColor("#CDD1D3")
-        val COLOR_META = Color.parseColor("#646B70")
+        // Refined Ghost Dark palette matching :core:ui.
+        val COLOR_BACKGROUND = Color.parseColor("#0B0D0E")
+        val COLOR_POPUP_BG = Color.parseColor("#14181B")
+        val COLOR_KEY = Color.parseColor("#181D21")
+        val COLOR_KEY_SPECIAL = Color.parseColor("#13171A")
+        val COLOR_KEY_BORDER = Color.parseColor("#23292E")
+        val COLOR_CARD = Color.parseColor("#14181B")
+        val COLOR_CARD_BORDER = Color.parseColor("#23292E")
+        val COLOR_TEXT = Color.parseColor("#E4E8EB")
+        val COLOR_ITEM_TEXT = Color.parseColor("#D5DADF")
+        val COLOR_META = Color.parseColor("#68737C")
         val COLOR_GREEN = Color.parseColor("#00FF41")
-        val COLOR_GREEN_SOFT = Color.parseColor("#66DF8D")
-        val COLOR_GREEN_DARK = Color.parseColor("#16301E")
-        val COLOR_GREEN_BORDER = Color.parseColor("#244C30")
-        val COLOR_WARNING = Color.parseColor("#FF9900")
-        val COLOR_WARNING_DARK = Color.parseColor("#2E1F0A")
+        val COLOR_GREEN_SOFT = Color.parseColor("#5EE889")
+        val COLOR_GREEN_DARK = Color.parseColor("#0F2B18")
+        val COLOR_GREEN_BORDER = Color.parseColor("#1F5A33")
+        val COLOR_WARNING = Color.parseColor("#FFA938")
+        val COLOR_WARNING_DARK = Color.parseColor("#261A09")
         val COLOR_PRESSED = Color.parseColor("#4400FF41")
         val COLOR_PRESSED_STEALTH = Color.parseColor("#18FFFFFF")
     }

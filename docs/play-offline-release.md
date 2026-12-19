@@ -1,6 +1,9 @@
 # Google Play submission for DotGhostBoard Offline
 
-Package `dev.dotsuite.ghostboard`. Use the Android App Bundle produced by `:app:bundleOfflineRelease`. Verify the upload signature with `jarsigner -verify` and compare its signer certificate with the public upload certificate registered for this app. Increment versionCode for each subsequent upload.
+Package `dev.dotsuite.ghostboard`. Current release target: `1.0.0-beta01` (`versionCode = 2`).
+Use the Android App Bundle produced by `:app:bundleOfflineRelease` (`app/build/outputs/bundle/offlineRelease/app-offline-release.aab`). Verify the upload signature with `jarsigner -verify` and compare its signer certificate with the public upload certificate registered for this app. Increment `versionCode` for each subsequent upload.
+
+For full English & Arabic store descriptions, release notes, graphics paths, and the Play Console checklist, see [play-store-listing.md](play-store-listing.md).
 
 ## Upload credentials
 

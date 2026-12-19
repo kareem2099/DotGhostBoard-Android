@@ -4,11 +4,21 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.dotsuite.ghostboard.core.ui.GhostColors
+import dev.dotsuite.ghostboard.core.ui.GhostIcons
+import dev.dotsuite.ghostboard.core.ui.GhostOutlinedButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,9 +99,23 @@ internal fun BackupCodeImport(enabled: Boolean, onReview: (List<String>) -> Unit
             busy = false
         }
     }
-    TextButton(enabled = enabled && !busy, onClick = {
-        error = false
-        picker.launch(arrayOf("text/plain"))
-    }) { Text(stringResource(R.string.import_backup_codes)) }
-    if (error) Text(stringResource(R.string.backup_codes_read_error))
+    GhostOutlinedButton(
+        enabled = enabled && !busy,
+        onClick = {
+            error = false
+            picker.launch(arrayOf("text/plain"))
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(GhostIcons.Note, contentDescription = null, tint = GhostColors.GreenSoft, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.import_backup_codes))
+    }
+    if (error) {
+        Text(
+            stringResource(R.string.backup_codes_read_error),
+            color = GhostColors.Danger,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
 }

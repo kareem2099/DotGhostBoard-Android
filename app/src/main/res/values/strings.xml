@@ -31,5 +31,7 @@
     <string name="camera_denied">Allow camera access in app settings to scan, or paste the reminder code below.</string>
     <string name="camera_unavailable">Camera unavailable. Try again or paste the reminder code.</string>
     <string name="laptop_entry">Laptop · %1$s · %2$s</string>
+    <string name="reminders_back">Back</string>
+    <string name="close_scanner">Close scanner</string>
     <string name="cancel_reminder">Cancel reminder</string>
 </resources>

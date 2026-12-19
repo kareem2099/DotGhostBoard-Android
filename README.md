@@ -3,15 +3,15 @@
 > Encrypted clipboard history, Vault, and privacy keyboard for Android. Part of the [**DotSuite**](https://dotsuite.dev/en) toolkit, and the companion to [DotGhostBoard for Linux](https://dotsuite.dev/en/product/dotghostboard). **[Product page](https://dotsuite.dev/en/product/dotghostboard-android)**
 
 [![Ecosystem - DotSuite](https://img.shields.io/badge/Ecosystem-DotSuite-00b4d8?style=flat-square&labelColor=333333)](https://dotsuite.dev/en)
-![Version](https://img.shields.io/badge/version-1.0.0--alpha01-238636?style=flat-square&labelColor=0f0f0f)
-![Status](https://img.shields.io/badge/status-alpha-ff9900?style=flat-square&labelColor=0f0f0f)
+![Version](https://img.shields.io/badge/version-1.0.0--beta01-238636?style=flat-square&labelColor=0f0f0f)
+![Status](https://img.shields.io/badge/status-beta-00b4d8?style=flat-square&labelColor=0f0f0f)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.3-238636?style=flat-square&labelColor=0f0f0f)
 ![Android](https://img.shields.io/badge/Android-10%2B-238636?style=flat-square&labelColor=0f0f0f)
 ![Offline](https://img.shields.io/badge/offline%20build-no%20network%20permission-238636?style=flat-square&labelColor=0f0f0f)
 ![License](https://img.shields.io/badge/license-Apache--2.0-238636?style=flat-square&labelColor=0f0f0f)
 
 > [!WARNING]
-> **Alpha software.** The app works end to end, but it hasn't had an independent security review. Don't rely on it as the only copy of real secrets yet. See [SECURITY.md](SECURITY.md).
+> **Beta software.** The app works end to end and is preparing for Google Play testing, but it hasn't had an independent security review yet. Keep a `.vault` backup for real secrets. See [SECURITY.md](SECURITY.md).
 
 ---
 

@@ -1,11 +1,25 @@
 package dev.dotsuite.ghostboard.feature.lock
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,24 +30,34 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.dotsuite.ghostboard.core.crypto.KeyHierarchy
 import dev.dotsuite.ghostboard.core.data.LockManager
 import dev.dotsuite.ghostboard.core.data.PendingRecoveryKit
 import dev.dotsuite.ghostboard.core.data.RecoveryResult
 import dev.dotsuite.ghostboard.core.data.UnlockResult
+import dev.dotsuite.ghostboard.core.ui.GhostBadge
 import dev.dotsuite.ghostboard.core.ui.GhostButton
 import dev.dotsuite.ghostboard.core.ui.GhostCard
-import dev.dotsuite.ghostboard.core.ui.GhostHeader
+import dev.dotsuite.ghostboard.core.ui.GhostColors
+import dev.dotsuite.ghostboard.core.ui.GhostIcons
 import dev.dotsuite.ghostboard.core.ui.GhostNotice
 import dev.dotsuite.ghostboard.core.ui.GhostOutlinedButton
+import dev.dotsuite.ghostboard.core.ui.GhostText
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -49,6 +73,7 @@ fun NewPasswordForm(
     var confirm by remember { mutableStateOf("") }
     val tooShort = password.isNotEmpty() && !KeyHierarchy.isAcceptablePassword(password)
     val mismatch = confirm.isNotEmpty() && password != confirm
+    val canSubmit = enabled && KeyHierarchy.isAcceptablePassword(password) && password == confirm
 
     SecretField(
         value = password,
@@ -56,6 +81,8 @@ fun NewPasswordForm(
         label = stringResource(R.string.new_password),
         enabled = enabled,
         isError = tooShort,
+        imeAction = ImeAction.Next,
+        supportingText = if (!tooShort) stringResource(R.string.password_too_short, KeyHierarchy.MIN_PASSWORD_LENGTH) else null,
         modifier = Modifier.testTag("new_password"),
     )
     StrengthMeter(password)
@@ -65,6 +92,8 @@ fun NewPasswordForm(
         label = stringResource(R.string.confirm_password),
         enabled = enabled,
         isError = mismatch,
+        imeAction = ImeAction.Done,
+        onImeAction = { if (canSubmit) onSubmit(password) },
         modifier = Modifier.testTag("confirm_password"),
     )
     if (tooShort) ErrorText(stringResource(R.string.password_too_short, KeyHierarchy.MIN_PASSWORD_LENGTH))
@@ -72,12 +101,19 @@ fun NewPasswordForm(
     errorText?.let { ErrorText(it) }
     GhostButton(
         onClick = { onSubmit(password) },
-        enabled = enabled && KeyHierarchy.isAcceptablePassword(password) && password == confirm,
+        enabled = canSubmit,
         modifier = Modifier.fillMaxWidth().testTag("submit_password"),
     ) {
+        if (!enabled) {
+            CircularProgressIndicator(
+                color = GhostColors.Green,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+        }
         Text(submitLabel)
     }
-    if (!enabled) CircularProgressIndicator()
 }
 
 @Composable
@@ -86,23 +122,32 @@ fun SetupScreen(lockManager: LockManager) {
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     LockColumn {
-        GhostHeader()
-        Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.setup_body))
-        GhostNotice(stringResource(R.string.setup_warning))
-        NewPasswordForm(
-            submitLabel = stringResource(R.string.create_vault),
-            enabled = !busy,
-            errorText = if (failed) stringResource(R.string.out_of_memory) else null,
-            onSubmit = { password ->
-                busy = true
-                failed = false
-                scope.launch {
-                    failed = !lockManager.setUp(password)
-                    busy = false
-                }
-            },
+        Spacer(Modifier.height(8.dp))
+        BrandHero(
+            title = stringResource(R.string.setup_title),
+            subtitle = stringResource(R.string.setup_body),
         )
+        GhostNotice(stringResource(R.string.setup_warning))
+        GhostCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(18.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                NewPasswordForm(
+                    submitLabel = stringResource(R.string.create_vault),
+                    enabled = !busy,
+                    errorText = if (failed) stringResource(R.string.out_of_memory) else null,
+                    onSubmit = { password ->
+                        busy = true
+                        failed = false
+                        scope.launch {
+                            failed = !lockManager.setUp(password)
+                            busy = false
+                        }
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -117,6 +162,21 @@ fun UnlockScreen(lockManager: LockManager, authenticator: BiometricAuthenticator
     val biometric = remember { lockManager.biometricUnlockAvailable() && authenticator.isAvailable() }
     val promptTitle = stringResource(R.string.biometric_prompt_title)
     val promptNegative = stringResource(R.string.use_password)
+
+    fun submitUnlock() {
+        if (busy || password.isEmpty() || waitSeconds != 0L) return
+        busy = true
+        error = null
+        scope.launch {
+            when (val result = lockManager.unlockWithPassword(password)) {
+                UnlockResult.Success -> Unit
+                UnlockResult.WrongPassword -> error = UnlockError.WRONG_PASSWORD
+                UnlockResult.OutOfMemory -> error = UnlockError.OUT_OF_MEMORY
+                is UnlockResult.Wait -> waitUntilMs = System.currentTimeMillis() + result.millis
+            }
+            busy = false
+        }
+    }
 
     fun promptBiometric() {
         scope.launch {
@@ -144,55 +204,65 @@ fun UnlockScreen(lockManager: LockManager, authenticator: BiometricAuthenticator
     }
 
     LockColumn {
-        GhostHeader()
-        Text(stringResource(R.string.unlock_title), style = MaterialTheme.typography.titleLarge)
-        SecretField(
-            value = password,
-            onValueChange = { password = it },
-            label = stringResource(R.string.password),
-            enabled = !busy,
-            isError = error == UnlockError.WRONG_PASSWORD,
-            modifier = Modifier.testTag("unlock_password"),
+        Spacer(Modifier.height(28.dp))
+        BrandHero(
+            statusBadge = stringResource(R.string.unlock_title),
         )
-        when (error) {
-            UnlockError.WRONG_PASSWORD -> ErrorText(stringResource(R.string.wrong_password))
-            UnlockError.OUT_OF_MEMORY -> ErrorText(stringResource(R.string.out_of_memory))
-            UnlockError.BIOMETRIC_CHANGED -> ErrorText(stringResource(R.string.biometric_changed))
-            null -> Unit
-        }
-        if (waitSeconds > 0) ErrorText(stringResource(R.string.retry_wait, waitSeconds))
-        GhostButton(
-            onClick = {
-                busy = true
-                error = null
-                scope.launch {
-                    when (val result = lockManager.unlockWithPassword(password)) {
-                        UnlockResult.Success -> Unit
-                        UnlockResult.WrongPassword -> error = UnlockError.WRONG_PASSWORD
-                        UnlockResult.OutOfMemory -> error = UnlockError.OUT_OF_MEMORY
-                        is UnlockResult.Wait -> waitUntilMs = System.currentTimeMillis() + result.millis
-                    }
-                    busy = false
-                }
-            },
-            enabled = !busy && password.isNotEmpty() && waitSeconds == 0L,
-            modifier = Modifier.fillMaxWidth().testTag("unlock_submit"),
-        ) {
-            Text(stringResource(R.string.unlock))
-        }
-        if (biometric) {
-            GhostOutlinedButton(
-                onClick = ::promptBiometric,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth().testTag("unlock_biometric"),
+        GhostCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(18.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(R.string.unlock_with_biometric))
+                SecretField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = stringResource(R.string.password),
+                    enabled = !busy,
+                    isError = error == UnlockError.WRONG_PASSWORD,
+                    imeAction = ImeAction.Done,
+                    onImeAction = ::submitUnlock,
+                    modifier = Modifier.testTag("unlock_password"),
+                )
+                when (error) {
+                    UnlockError.WRONG_PASSWORD -> ErrorText(stringResource(R.string.wrong_password))
+                    UnlockError.OUT_OF_MEMORY -> ErrorText(stringResource(R.string.out_of_memory))
+                    UnlockError.BIOMETRIC_CHANGED -> ErrorText(stringResource(R.string.biometric_changed))
+                    null -> Unit
+                }
+                if (waitSeconds > 0) ErrorText(stringResource(R.string.retry_wait, waitSeconds))
+                GhostButton(
+                    onClick = ::submitUnlock,
+                    enabled = !busy && password.isNotEmpty() && waitSeconds == 0L,
+                    modifier = Modifier.fillMaxWidth().testTag("unlock_submit"),
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(
+                            color = GhostColors.Green,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(stringResource(R.string.unlock))
+                }
+                if (biometric) {
+                    GhostOutlinedButton(
+                        onClick = ::promptBiometric,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().testTag("unlock_biometric"),
+                    ) {
+                        Icon(GhostIcons.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.unlock_with_biometric))
+                    }
+                }
             }
         }
-        TextButton(onClick = onForgotPassword, modifier = Modifier.testTag("forgot_password")) {
-            Text(stringResource(R.string.forgot_password))
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TextButton(onClick = onForgotPassword, modifier = Modifier.testTag("forgot_password")) {
+                Text(stringResource(R.string.forgot_password), color = GhostColors.Muted)
+            }
         }
-        if (busy) CircularProgressIndicator()
     }
 }
 
@@ -204,41 +274,68 @@ fun RecoveryEntryScreen(lockManager: LockManager, onCancel: () -> Unit) {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<RecoveryResult?>(null) }
+
+    fun submit() {
+        if (busy || input.isBlank()) return
+        busy = true
+        scope.launch {
+            result = lockManager.unlockWithRecovery(input)
+            busy = false
+        }
+    }
+
     LockColumn {
-        Text(stringResource(R.string.recovery_entry_title), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.recovery_entry_body))
-        OutlinedTextField(
-            value = input,
-            onValueChange = { input = it },
-            label = { Text(stringResource(R.string.recovery_key)) },
-            enabled = !busy,
-            isError = result == RecoveryResult.TYPO || result == RecoveryResult.WRONG_KEY,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Characters,
-                keyboardType = KeyboardType.Password,
-                autoCorrectEnabled = false,
-            ),
-            modifier = Modifier.fillMaxWidth().testTag("recovery_input"),
+        Spacer(Modifier.height(12.dp))
+        InlineScreenHeader(
+            icon = GhostIcons.Key,
+            title = stringResource(R.string.recovery_entry_title),
+            subtitle = stringResource(R.string.recovery_entry_body),
         )
-        when (result) {
-            RecoveryResult.TYPO -> ErrorText(stringResource(R.string.recovery_typo))
-            RecoveryResult.WRONG_KEY -> ErrorText(stringResource(R.string.recovery_wrong))
-            else -> Unit
-        }
-        GhostButton(
-            onClick = {
-                busy = true
-                scope.launch {
-                    result = lockManager.unlockWithRecovery(input)
-                    busy = false
+        GhostCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(18.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    label = { Text(stringResource(R.string.recovery_key)) },
+                    enabled = !busy,
+                    isError = result == RecoveryResult.TYPO || result == RecoveryResult.WRONG_KEY,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = GhostColors.Field,
+                        unfocusedContainerColor = GhostColors.Field,
+                        focusedBorderColor = GhostColors.GreenBorder,
+                        unfocusedBorderColor = GhostColors.FieldBorder,
+                        cursorColor = GhostColors.Green,
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.fillMaxWidth().testTag("recovery_input"),
+                )
+                when (result) {
+                    RecoveryResult.TYPO -> ErrorText(stringResource(R.string.recovery_typo))
+                    RecoveryResult.WRONG_KEY -> ErrorText(stringResource(R.string.recovery_wrong))
+                    else -> Unit
                 }
-            },
-            enabled = !busy && input.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().testTag("recovery_submit"),
-        ) {
-            Text(stringResource(R.string.recovery_continue))
+                GhostButton(
+                    onClick = ::submit,
+                    enabled = !busy && input.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().testTag("recovery_submit"),
+                ) {
+                    Text(stringResource(R.string.recovery_continue))
+                }
+            }
         }
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.back)) }
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.back), color = GhostColors.Muted) }
+        }
     }
 }
 
@@ -248,19 +345,30 @@ fun PasswordResetScreen(lockManager: LockManager) {
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     LockColumn {
-        Text(stringResource(R.string.reset_title), style = MaterialTheme.typography.titleLarge)
-        NewPasswordForm(
-            submitLabel = stringResource(R.string.save_password),
-            enabled = !busy,
-            errorText = if (failed) stringResource(R.string.out_of_memory) else null,
-            onSubmit = { password ->
-                busy = true
-                scope.launch {
-                    failed = !lockManager.resetPassword(password)
-                    busy = false
-                }
-            },
+        Spacer(Modifier.height(12.dp))
+        InlineScreenHeader(
+            icon = GhostIcons.Key,
+            title = stringResource(R.string.reset_title),
         )
+        GhostCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(18.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                NewPasswordForm(
+                    submitLabel = stringResource(R.string.save_password),
+                    enabled = !busy,
+                    errorText = if (failed) stringResource(R.string.out_of_memory) else null,
+                    onSubmit = { password ->
+                        busy = true
+                        scope.launch {
+                            failed = !lockManager.resetPassword(password)
+                            busy = false
+                        }
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -278,67 +386,112 @@ fun RecoveryKitScreen(lockManager: LockManager, onCancel: (() -> Unit)? = null, 
     var mismatch by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
+    fun confirmKit() {
+        if (busy || input.isBlank()) return
+        if (input.trim().equals(kit.groups[checkIndex], ignoreCase = true)) {
+            busy = true
+            scope.launch {
+                if (lockManager.confirmRecoveryKit(kit)) onConfirmed()
+                busy = false
+            }
+        } else {
+            mismatch = true
+        }
+    }
+
     LockColumn {
-        Text(stringResource(R.string.kit_title), style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        InlineScreenHeader(
+            icon = GhostIcons.Shield,
+            title = stringResource(R.string.kit_title),
+            subtitle = if (!writtenDown) stringResource(R.string.kit_body) else stringResource(R.string.kit_check, checkIndex + 1),
+        )
         if (!writtenDown) {
-            Text(stringResource(R.string.kit_body))
             GhostNotice(stringResource(R.string.kit_warning))
             GhostCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = kit.groups.chunked(GROUPS_PER_LINE).joinToString("\n") { it.joinToString("  ") },
-                    fontFamily = FontFamily.Monospace,
-                    // Always left to right, so groups can't reorder in an Arabic layout.
-                    style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
-                    modifier = Modifier.padding16().testTag("kit_key"),
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(GhostColors.Field)
+                        .padding(18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = kit.groups.chunked(GROUPS_PER_LINE).joinToString("\n") { it.joinToString("  ") },
+                        fontFamily = FontFamily.Monospace,
+                        color = GhostColors.Green,
+                        // Always left to right, so groups can't reorder in an Arabic layout.
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            textDirection = TextDirection.Ltr,
+                            lineHeight = 28.sp,
+                            letterSpacing = 1.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        modifier = Modifier.testTag("kit_key"),
+                    )
+                }
             }
             GhostButton(
                 onClick = { writtenDown = true },
                 modifier = Modifier.fillMaxWidth().testTag("kit_written"),
             ) {
+                Icon(GhostIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.kit_written))
             }
         } else {
-            Text(stringResource(R.string.kit_check, checkIndex + 1))
-            OutlinedTextField(
-                value = input,
-                onValueChange = {
-                    input = it
-                    mismatch = false
-                },
-                label = { Text(stringResource(R.string.kit_group_label, checkIndex + 1)) },
-                singleLine = true,
-                isError = mismatch,
-                enabled = !busy,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
-                    keyboardType = KeyboardType.Password,
-                    autoCorrectEnabled = false,
-                ),
-                modifier = Modifier.fillMaxWidth().testTag("kit_check_input"),
-            )
-            if (mismatch) ErrorText(stringResource(R.string.kit_mismatch))
-            GhostButton(
-                onClick = {
-                    if (input.trim().equals(kit.groups[checkIndex], ignoreCase = true)) {
-                        busy = true
-                        scope.launch {
-                            if (lockManager.confirmRecoveryKit(kit)) onConfirmed()
-                            busy = false
-                        }
-                    } else {
-                        mismatch = true
+            GhostCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(18.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = {
+                            input = it
+                            mismatch = false
+                        },
+                        label = { Text(stringResource(R.string.kit_group_label, checkIndex + 1)) },
+                        singleLine = true,
+                        isError = mismatch,
+                        enabled = !busy,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = GhostColors.Field,
+                            unfocusedContainerColor = GhostColors.Field,
+                            focusedBorderColor = GhostColors.GreenBorder,
+                            unfocusedBorderColor = GhostColors.FieldBorder,
+                            cursorColor = GhostColors.Green,
+                        ),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Characters,
+                            keyboardType = KeyboardType.Password,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { confirmKit() }),
+                        modifier = Modifier.fillMaxWidth().testTag("kit_check_input"),
+                    )
+                    if (mismatch) ErrorText(stringResource(R.string.kit_mismatch))
+                    GhostButton(
+                        onClick = ::confirmKit,
+                        enabled = !busy && input.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().testTag("kit_confirm"),
+                    ) {
+                        Text(stringResource(R.string.kit_confirm))
                     }
-                },
-                enabled = !busy && input.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().testTag("kit_confirm"),
-            ) {
-                Text(stringResource(R.string.kit_confirm))
+                }
             }
-            TextButton(onClick = { writtenDown = false }) { Text(stringResource(R.string.kit_show_again)) }
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextButton(onClick = { writtenDown = false }) {
+                    Text(stringResource(R.string.kit_show_again), color = GhostColors.Muted)
+                }
+            }
         }
         onCancel?.let { cancel ->
-            TextButton(onClick = cancel) { Text(stringResource(R.string.kit_cancel)) }
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextButton(onClick = cancel) { Text(stringResource(R.string.kit_cancel), color = GhostColors.Muted) }
+            }
         }
     }
 }
@@ -346,8 +499,114 @@ fun RecoveryKitScreen(lockManager: LockManager, onCancel: (() -> Unit)? = null, 
 @Composable
 fun CorruptedScreen() {
     LockColumn {
-        Text(stringResource(R.string.corrupted_title), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.corrupted_body))
+        Spacer(Modifier.height(12.dp))
+        InlineScreenHeader(
+            icon = GhostIcons.Warning,
+            title = stringResource(R.string.corrupted_title),
+            subtitle = stringResource(R.string.corrupted_body),
+            danger = true,
+        )
+    }
+}
+
+/** Centered brand emblem + wordmark + optional status pill or headline for Unlock & Setup. */
+@Composable
+private fun BrandHero(
+    statusBadge: String? = null,
+    title: String? = null,
+    subtitle: String? = null,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(62.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(GhostColors.GreenDark)
+                .border(1.dp, GhostColors.GreenBorder, RoundedCornerShape(18.dp)),
+        ) {
+            Icon(
+                imageVector = GhostIcons.Ghost,
+                contentDescription = null,
+                tint = GhostColors.Green,
+                modifier = Modifier.size(34.dp),
+            )
+        }
+        Text(
+            text = "DotGhostBoard",
+            style = GhostText.Brand.copy(fontSize = 21.sp),
+        )
+        if (statusBadge != null) {
+            GhostBadge(
+                text = statusBadge,
+                icon = GhostIcons.PrivateKey,
+                color = GhostColors.Muted,
+            )
+        }
+        if (title != null) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = GhostColors.Text,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = GhostColors.Muted,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** Compact inline header (icon beside title) for Recovery, Reset, and Kit screens. */
+@Composable
+private fun InlineScreenHeader(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    danger: Boolean = false,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (danger) GhostColors.DangerDark else GhostColors.GreenDark)
+                    .border(1.dp, if (danger) GhostColors.DangerBorder else GhostColors.GreenBorder, RoundedCornerShape(11.dp)),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (danger) GhostColors.Danger else GhostColors.Green,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = GhostColors.Text,
+            )
+        }
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = GhostColors.Muted,
+            )
+        }
     }
 }
 
@@ -355,7 +614,5 @@ fun CorruptedScreen() {
 private fun ErrorText(text: String) {
     Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
 }
-
-private fun Modifier.padding16() = padding(16.dp)
 
 private const val GROUPS_PER_LINE = 3

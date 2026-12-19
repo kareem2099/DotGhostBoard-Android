@@ -1,20 +1,28 @@
 package dev.dotsuite.ghostboard.feature.vault
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,20 +30,26 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,12 +61,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.dotsuite.ghostboard.core.crypto.PasswordTools
 import dev.dotsuite.ghostboard.core.crypto.VaultExpiry
 import dev.dotsuite.ghostboard.core.crypto.VaultRecord
@@ -61,7 +81,10 @@ import dev.dotsuite.ghostboard.core.ui.GhostBadge
 import dev.dotsuite.ghostboard.core.ui.GhostButton
 import dev.dotsuite.ghostboard.core.ui.GhostCard
 import dev.dotsuite.ghostboard.core.ui.GhostColors
+import dev.dotsuite.ghostboard.core.ui.GhostEmptyState
+import dev.dotsuite.ghostboard.core.ui.GhostIcons
 import dev.dotsuite.ghostboard.core.ui.GhostOutlinedButton
+import dev.dotsuite.ghostboard.core.ui.GhostSearchField
 import dev.dotsuite.ghostboard.core.ui.GhostText
 import dev.dotsuite.ghostboard.feature.lock.SecretField
 import dev.dotsuite.ghostboard.feature.lock.StrengthMeter
@@ -72,34 +95,41 @@ import java.time.ZoneOffset
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-private data class Category(val id: String, val emoji: String, @param:StringRes val label: Int)
+private data class Category(val id: String, val icon: ImageVector, @param:StringRes val label: Int)
 
 /** The same categories as the desktop. Others from a backup are kept and shown as written. */
 private val CATEGORIES = listOf(
-    Category("generic", "🛡️", R.string.category_generic),
-    Category("password", "🔑", R.string.category_password),
-    Category("token", "🪙", R.string.category_token),
-    Category("key", "🔐", R.string.category_key),
-    Category("note", "📜", R.string.category_note),
+    Category("generic", GhostIcons.Shield, R.string.category_generic),
+    Category("password", GhostIcons.Key, R.string.category_password),
+    Category("token", GhostIcons.Token, R.string.category_token),
+    Category("key", GhostIcons.PrivateKey, R.string.category_key),
+    Category("note", GhostIcons.Note, R.string.category_note),
 )
 
 private val MULTILINE_CATEGORIES = setOf("key", "note")
 
-@Composable
-private fun categoryLabel(id: String): String {
-    val category = CATEGORIES.firstOrNull { it.id == id } ?: return id
-    return "${category.emoji} ${stringResource(category.label)}"
-}
+private fun categoryIcon(id: String): ImageVector =
+    CATEGORIES.firstOrNull { it.id == id }?.icon ?: GhostIcons.Shield
 
 @Composable
-private fun expiryLabel(expiresAt: String?): String? {
+private fun categoryName(id: String): String {
+    val category = CATEGORIES.firstOrNull { it.id == id } ?: return id
+    return stringResource(category.label)
+}
+
+private data class ExpiryInfo(val label: String, val color: Color)
+
+@Composable
+private fun expiryInfo(expiresAt: String?): ExpiryInfo? {
     if (expiresAt == null) return null
     val zone = ZoneId.systemDefault()
-    val days = VaultExpiry.daysRemaining(expiresAt, Instant.now(), zone)
+    val now = Instant.now()
+    val days = VaultExpiry.daysRemaining(expiresAt, now, zone)
     return when {
-        days == null -> stringResource(R.string.expiry_unknown, expiresAt)
-        VaultExpiry.isExpired(expiresAt, Instant.now(), zone) -> stringResource(R.string.expired)
-        else -> stringResource(R.string.expires_in_days, days)
+        days == null -> ExpiryInfo(stringResource(R.string.expiry_unknown, expiresAt), GhostColors.Muted)
+        VaultExpiry.isExpired(expiresAt, now, zone) -> ExpiryInfo(stringResource(R.string.expired), GhostColors.Danger)
+        days <= 7 -> ExpiryInfo(stringResource(R.string.expires_in_days, days), GhostColors.Warning)
+        else -> ExpiryInfo(stringResource(R.string.expires_in_days, days), GhostColors.GreenSoft)
     }
 }
 
@@ -126,44 +156,115 @@ internal fun VaultListScreen(
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp).fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OutlinedTextField(
+            GhostSearchField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text(stringResource(R.string.search)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("search"),
+                placeholder = stringResource(R.string.search),
+                clearDescription = stringResource(R.string.cancel),
+                modifier = Modifier.testTag("search"),
             )
             if (categories.size > 1) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     categories.forEach { category ->
+                        val selected = filter == category
                         FilterChip(
-                            selected = filter == category,
-                            onClick = { filter = if (filter == category) null else category },
-                            label = { Text(categoryLabel(category)) },
+                            selected = selected,
+                            onClick = { filter = if (selected) null else category },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = categoryIcon(category),
+                                    contentDescription = null,
+                                    tint = if (selected) GhostColors.Green else GhostColors.Muted,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            label = { Text(categoryName(category), fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = GhostColors.Card,
+                                labelColor = GhostColors.Muted,
+                                selectedContainerColor = GhostColors.GreenDark,
+                                selectedLabelColor = GhostColors.Green,
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = GhostColors.CardBorder,
+                                selectedBorderColor = GhostColors.GreenBorder,
+                            ),
                         )
                     }
                 }
             }
             if (visible.isEmpty()) {
-                Text(
-                    stringResource(if (records.isEmpty()) R.string.vault_empty else R.string.no_results),
-                    modifier = Modifier.padding(vertical = 24.dp).testTag("empty"),
+                GhostEmptyState(
+                    icon = if (records.isEmpty()) GhostIcons.Vault else GhostIcons.Search,
+                    message = stringResource(if (records.isEmpty()) R.string.vault_empty else R.string.no_results),
+                    textModifier = Modifier.testTag("empty"),
                 )
-            }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
-                items(visible, key = { it.id }) { record ->
-                    GhostCard(modifier = Modifier.fillMaxWidth().clickable { onOpen(record.id) }.testTag("record")) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                GhostBadge(categoryLabel(record.category))
-                                expiryLabel(record.expiresAt)?.let {
-                                    Text(it, style = GhostText.Meta.copy(color = GhostColors.Warning))
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 88.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(visible, key = { it.id }) { record ->
+                        val expiry = expiryInfo(record.expiresAt)
+                        GhostCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpen(record.id) }
+                                .testTag("record"),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(GhostColors.GreenDark)
+                                        .border(1.dp, GhostColors.GreenBorder, RoundedCornerShape(10.dp)),
+                                ) {
+                                    Icon(
+                                        imageVector = categoryIcon(record.category),
+                                        contentDescription = null,
+                                        tint = GhostColors.Green,
+                                        modifier = Modifier.size(20.dp),
+                                    )
                                 }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = record.title,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = GhostColors.Text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        GhostBadge(categoryName(record.category), color = GhostColors.Muted)
+                                        if (expiry != null) {
+                                            GhostBadge(expiry.label, color = expiry.color)
+                                        }
+                                    }
+                                }
+                                Icon(
+                                    imageVector = GhostIcons.ChevronEnd,
+                                    contentDescription = null,
+                                    tint = GhostColors.Meta,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
-                            Text(record.title, style = GhostText.Item)
                         }
                     }
                 }
@@ -173,7 +274,13 @@ internal fun VaultListScreen(
             onClick = onAdd,
             containerColor = GhostColors.GreenDark,
             contentColor = GhostColors.Green,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag("add"),
+            shape = RoundedCornerShape(16.dp),
+            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+                .border(1.dp, GhostColors.GreenBorder, RoundedCornerShape(16.dp))
+                .testTag("add"),
         ) {
             Icon(Icons.Default.Add, stringResource(R.string.add_secret))
         }
@@ -195,6 +302,7 @@ internal fun VaultDetailScreen(
     var revealed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val expiry = expiryInfo(record.expiresAt)
 
     Scaffold(topBar = { BackBar(record.title, onClose) }) { padding ->
         Column(
@@ -203,22 +311,76 @@ internal fun VaultDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(categoryLabel(record.category))
-            expiryLabel(record.expiresAt)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            GhostCard(modifier = Modifier.fillMaxWidth()) {
-                SecretValue(
-                    value = record.secret,
-                    revealed = revealed,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { revealed = !revealed }
-                        .padding(16.dp)
-                        .testTag("secret_value"),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GhostBadge(
+                    text = categoryName(record.category),
+                    icon = categoryIcon(record.category),
+                    color = GhostColors.GreenSoft,
                 )
+                if (expiry != null) {
+                    GhostBadge(
+                        text = expiry.label,
+                        icon = GhostIcons.Calendar,
+                        color = expiry.color,
+                    )
+                }
             }
-            Text(stringResource(R.string.tap_to_reveal), style = MaterialTheme.typography.bodySmall)
+            GhostCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.secret),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = GhostColors.Muted,
+                        )
+                        IconButton(
+                            onClick = { revealed = !revealed },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (revealed) GhostIcons.EyeOff else GhostIcons.Eye,
+                                contentDescription = stringResource(R.string.tap_to_reveal),
+                                tint = if (revealed) GhostColors.Green else GhostColors.Muted,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(GhostColors.Field)
+                            .border(1.dp, GhostColors.FieldBorder, RoundedCornerShape(8.dp)),
+                    ) {
+                        SecretValue(
+                            value = record.secret,
+                            revealed = revealed,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { revealed = !revealed }
+                                .padding(14.dp)
+                                .testTag("secret_value"),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.tap_to_reveal),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GhostColors.Meta,
+                    )
+                }
+            }
             GhostButton(
                 onClick = {
                     clipboard.copy(record.secret)
@@ -226,17 +388,50 @@ internal fun VaultDetailScreen(
                 },
                 modifier = Modifier.fillMaxWidth().testTag("copy"),
             ) {
+                Icon(
+                    imageVector = if (copied) GhostIcons.Check else GhostIcons.Copy,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.copy))
             }
-            if (copied) Text(stringResource(R.string.copied), style = MaterialTheme.typography.bodySmall)
-            GhostOutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth().testTag("edit")) {
-                Text(stringResource(R.string.edit))
+            if (copied) {
+                Text(
+                    text = stringResource(R.string.copied),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GhostColors.GreenSoft,
+                )
             }
-            GhostOutlinedButton(onClick = { confirmDelete = true }, danger = true, modifier = Modifier.fillMaxWidth().testTag("delete")) {
-                Text(stringResource(R.string.delete))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                GhostOutlinedButton(
+                    onClick = onEdit,
+                    modifier = Modifier.weight(1f).testTag("edit"),
+                ) {
+                    Icon(GhostIcons.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.edit))
+                }
+                GhostOutlinedButton(
+                    onClick = { confirmDelete = true },
+                    danger = true,
+                    modifier = Modifier.weight(1f).testTag("delete"),
+                ) {
+                    Icon(GhostIcons.Trash, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.delete))
+                }
             }
             if (record.history.isNotEmpty()) {
-                Text(stringResource(R.string.previous_values), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = stringResource(R.string.previous_values),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = GhostColors.Muted,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
                 record.history.forEach { old -> HistoryRow(old, clipboard) }
             }
         }
@@ -245,8 +440,9 @@ internal fun VaultDetailScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
+            containerColor = GhostColors.CardElevated,
             title = { Text(stringResource(R.string.delete_title)) },
-            text = { Text(stringResource(R.string.delete_body, record.title)) },
+            text = { Text(stringResource(R.string.delete_body, record.title), color = GhostColors.Muted) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -273,6 +469,7 @@ private fun SecretValue(value: String, revealed: Boolean, modifier: Modifier = M
     Text(
         text = if (revealed) value else MASK,
         fontFamily = FontFamily.Monospace,
+        color = if (revealed) GhostColors.Text else GhostColors.Muted,
         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
         modifier = modifier,
     )
@@ -282,9 +479,22 @@ private fun SecretValue(value: String, revealed: Boolean, modifier: Modifier = M
 private fun HistoryRow(value: String, clipboard: SecureClipboard) {
     var revealed by remember { mutableStateOf(false) }
     GhostCard(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
-            SecretValue(value, revealed, Modifier.weight(1f).clickable { revealed = !revealed }.padding(vertical = 12.dp))
-            TextButton(onClick = { clipboard.copy(value) }) { Text(stringResource(R.string.copy)) }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            SecretValue(value, revealed, Modifier.weight(1f).clickable { revealed = !revealed }.padding(vertical = 10.dp))
+            IconButton(onClick = { revealed = !revealed }) {
+                Icon(
+                    imageVector = if (revealed) GhostIcons.EyeOff else GhostIcons.Eye,
+                    contentDescription = stringResource(R.string.tap_to_reveal),
+                    tint = GhostColors.Muted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            TextButton(onClick = { clipboard.copy(value) }) {
+                Text(stringResource(R.string.copy), color = GhostColors.Green)
+            }
         }
     }
 }
@@ -318,19 +528,52 @@ internal fun VaultEditScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
                 label = { Text(stringResource(R.string.title)) },
                 singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = GhostColors.Field,
+                    unfocusedContainerColor = GhostColors.Field,
+                    focusedBorderColor = GhostColors.GreenBorder,
+                    unfocusedBorderColor = GhostColors.FieldBorder,
+                    cursorColor = GhostColors.Green,
+                ),
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth().testTag("edit_title"),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 options.forEach { option ->
-                    FilterChip(selected = category == option, onClick = { category = option }, label = { Text(categoryLabel(option)) })
+                    val selected = category == option
+                    FilterChip(
+                        selected = selected,
+                        onClick = { category = option },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = categoryIcon(option),
+                                contentDescription = null,
+                                tint = if (selected) GhostColors.Green else GhostColors.Muted,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        label = { Text(categoryName(option), fontSize = 12.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = GhostColors.Card,
+                            labelColor = GhostColors.Muted,
+                            selectedContainerColor = GhostColors.GreenDark,
+                            selectedLabelColor = GhostColors.Green,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = GhostColors.CardBorder,
+                            selectedBorderColor = GhostColors.GreenBorder,
+                        ),
+                    )
                 }
             }
             if (id == null && initialSecret.isEmpty()) {
@@ -341,7 +584,9 @@ internal fun VaultEditScreen(
                         importedCount = codes.size
                     }
                 }
-                if (importedCount > 0) Text(stringResource(R.string.review_backup_codes, importedCount))
+                if (importedCount > 0) {
+                    Text(stringResource(R.string.review_backup_codes, importedCount), color = GhostColors.GreenSoft, style = MaterialTheme.typography.bodySmall)
+                }
             }
             val multiline = category in MULTILINE_CATEGORIES
             SecretField(
@@ -353,16 +598,38 @@ internal fun VaultEditScreen(
                 modifier = Modifier.testTag("edit_secret"),
             )
             StrengthMeter(secret)
-            TextButton(onClick = { generator = !generator }, modifier = Modifier.testTag("toggle_generator")) {
+            GhostOutlinedButton(
+                onClick = { generator = !generator },
+                modifier = Modifier.fillMaxWidth().testTag("toggle_generator"),
+            ) {
+                Icon(GhostIcons.Sparkles, contentDescription = null, tint = GhostColors.Green, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.password_generator))
             }
             if (generator) GeneratorPanel(onGenerated = { secret = it })
 
-            Text(expiryLabel(expiresAt) ?: stringResource(R.string.no_expiry))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostOutlinedButton(onClick = { pickDate = true }) { Text(stringResource(R.string.set_expiry)) }
-                if (expiresAt != null) {
-                    TextButton(onClick = { expiresAt = null }) { Text(stringResource(R.string.remove_expiry)) }
+            GhostCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                ) {
+                    Icon(GhostIcons.Calendar, contentDescription = null, tint = GhostColors.Muted, modifier = Modifier.size(18.dp))
+                    val expiry = expiryInfo(expiresAt)
+                    Text(
+                        text = expiry?.label ?: stringResource(R.string.no_expiry),
+                        color = expiry?.color ?: GhostColors.Muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { pickDate = true }) {
+                        Text(stringResource(R.string.set_expiry), color = GhostColors.Green)
+                    }
+                    if (expiresAt != null) {
+                        TextButton(onClick = { expiresAt = null }) {
+                            Text(stringResource(R.string.remove_expiry), color = GhostColors.Danger)
+                        }
+                    }
                 }
             }
             GhostButton(
@@ -388,6 +655,8 @@ internal fun VaultEditScreen(
                 enabled = !saving && title.isNotBlank() && secret.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().testTag("save"),
             ) {
+                Icon(GhostIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.save))
             }
         }
@@ -426,12 +695,24 @@ private fun GeneratorPanel(onGenerated: (String) -> Unit) {
     var digits by remember { mutableStateOf(true) }
     var symbols by remember { mutableStateOf(true) }
     GhostCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.generator_length, length.roundToInt()))
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.generator_length, length.roundToInt()), style = MaterialTheme.typography.labelLarge)
+                GhostBadge("${length.roundToInt()} chars", color = GhostColors.Green)
+            }
             Slider(
                 value = length,
                 onValueChange = { length = it },
                 valueRange = PasswordTools.MIN_GENERATED_LENGTH.toFloat()..PasswordTools.MAX_GENERATED_LENGTH.toFloat(),
+                colors = SliderDefaults.colors(
+                    thumbColor = GhostColors.Green,
+                    activeTrackColor = GhostColors.Green,
+                    inactiveTrackColor = GhostColors.CardBorder,
+                ),
             )
             GeneratorOption(R.string.generator_upper, upper) { upper = it }
             GeneratorOption(R.string.generator_lower, lower) { lower = it }
@@ -439,8 +720,10 @@ private fun GeneratorPanel(onGenerated: (String) -> Unit) {
             GeneratorOption(R.string.generator_symbols, symbols) { symbols = it }
             GhostButton(
                 onClick = { onGenerated(PasswordTools.generate(length.roundToInt(), upper, lower, digits, symbols)) },
-                modifier = Modifier.fillMaxWidth().testTag("generate"),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("generate"),
             ) {
+                Icon(GhostIcons.Sparkles, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.generate))
             }
         }
@@ -449,9 +732,16 @@ private fun GeneratorPanel(onGenerated: (String) -> Unit) {
 
 @Composable
 private fun GeneratorOption(@StringRes label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
-        Text(stringResource(label))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) },
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = CheckboxDefaults.colors(checkedColor = GhostColors.Green, checkmarkColor = Color(0xFF00210A)),
+        )
+        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -459,7 +749,19 @@ private fun GeneratorOption(@StringRes label: Int, checked: Boolean, onChange: (
 @Composable
 internal fun BackBar(title: String, onBack: () -> Unit) {
     TopAppBar(
-        title = { Text(title, maxLines = 1) },
+        title = {
+            Text(
+                text = title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            )
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = GhostColors.TopBar,
+            titleContentColor = GhostColors.Text,
+            navigationIconContentColor = GhostColors.Text,
+        ),
         navigationIcon = {
             IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))

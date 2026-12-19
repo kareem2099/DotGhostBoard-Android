@@ -1,20 +1,19 @@
 package dev.dotsuite.ghostboard.feature.vault
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -32,6 +32,8 @@ import dev.dotsuite.ghostboard.core.data.HistoryRepository
 import dev.dotsuite.ghostboard.core.data.VaultRepository
 import dev.dotsuite.ghostboard.core.ui.GhostColors
 import dev.dotsuite.ghostboard.core.ui.GhostHeader
+import dev.dotsuite.ghostboard.core.ui.GhostIcons
+import dev.dotsuite.ghostboard.core.ui.GhostSegmentTab
 import dev.dotsuite.ghostboard.feature.history.HistoryScreen
 import dev.dotsuite.ghostboard.feature.lock.BiometricAuthenticator
 import dev.dotsuite.ghostboard.feature.lock.RecoveryKitScreen
@@ -82,31 +84,56 @@ fun VaultApp(
             GhostHeader {
                 // An icon, not text: a text button pushed Settings off narrow screens.
                 IconButton(onClick = onReminders, modifier = Modifier.testTag("reminders")) {
-                    Icon(Icons.Default.Notifications, stringResource(R.string.token_reminders), tint = GhostColors.Muted)
+                    Icon(
+                        imageVector = GhostIcons.Bell,
+                        contentDescription = stringResource(R.string.token_reminders),
+                        tint = GhostColors.Muted,
+                        modifier = Modifier.size(21.dp),
+                    )
                 }
                 IconButton(onClick = lockManager::lock, modifier = Modifier.testTag("lock")) {
-                    Icon(Icons.Default.Lock, stringResource(R.string.lock), tint = GhostColors.Muted)
+                    Icon(
+                        imageVector = GhostIcons.PrivateKey,
+                        contentDescription = stringResource(R.string.lock),
+                        tint = GhostColors.Muted,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
                 IconButton(onClick = { route = Route.Settings }, modifier = Modifier.testTag("settings")) {
-                    Icon(Icons.Default.Settings, stringResource(R.string.settings), tint = GhostColors.Muted)
+                    Icon(
+                        imageVector = GhostIcons.Settings,
+                        contentDescription = stringResource(R.string.settings),
+                        tint = GhostColors.Muted,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
             val clips by history.items.collectAsState()
             val records by repository.records.collectAsState()
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(GhostColors.Card)
+                    .border(1.dp, GhostColors.CardBorder, RoundedCornerShape(12.dp))
+                    .padding(4.dp),
             ) {
-                FilterChip(
+                GhostSegmentTab(
                     selected = tab == Tab.HISTORY,
+                    icon = GhostIcons.Clipboard,
+                    label = stringResource(R.string.tab_history),
+                    count = clips.size,
                     onClick = { tab = Tab.HISTORY },
-                    label = { Text("${stringResource(R.string.tab_history)}  ${clips.size}") },
                     modifier = Modifier.testTag("tab_history"),
                 )
-                FilterChip(
+                GhostSegmentTab(
                     selected = tab == Tab.VAULT,
+                    icon = GhostIcons.Vault,
+                    label = stringResource(R.string.tab_vault),
+                    count = records.size,
                     onClick = { tab = Tab.VAULT },
-                    label = { Text("${stringResource(R.string.tab_vault)}  ${records.size}") },
                     modifier = Modifier.testTag("tab_vault"),
                 )
             }

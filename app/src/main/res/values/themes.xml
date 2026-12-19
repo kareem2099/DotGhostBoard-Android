@@ -11,6 +11,6 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
-    <color name="ghost_background">#0F0F0F</color>
+    <color name="ghost_background">#0B0D0E</color>
     <color name="ghost_green">#00FF41</color>
 </resources>

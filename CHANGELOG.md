@@ -9,6 +9,23 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0-beta01]
+
+Visual redesign and Google Play testing release readiness.
+
+### Changed
+
+- **Visual overhaul:** replaced system emojis across the app shell, History, Vault, Settings, Lock, and Token Reminders screens with custom Ghost Dark vector icons (`GhostIcons`), elevated dark cards, segmented History/Vault tabs, and a 4-segment password strength meter.
+- **Token reminders & QR scanner:** redesigned `ReminderActivity` to match the Ghost Dark theme with grouped cards, proper navigation bar, edge-to-edge dark system bars, and recents screenshot blocking; added a status-bar-aware close button and recents screenshot blocking to `ReminderScannerActivity`.
+- **Keyboard offer strip:** tightened spacing and label width in `GhostKeyboardView` so Save, Not now, and Never here all fit cleanly on narrow screens without clipping, and aligned the keyboard palette with the updated Ghost Dark theme.
+- **UX polish:** added IME Next/Done actions on password and recovery forms, upfront password length helper text, instant copied confirmation on History clip cards, color-coded expiry badges, bottom list padding clear of the FAB, and lifecycle-aware notification status refresh in Settings.
+
+### Fixed
+
+- **Android 13+ themed icon & Quick Settings tile:** added an `evenOdd` cutout `ic_launcher_monochrome` drawable for adaptive monochrome icons and switched `CaptureTileService` to `ic_stat_ghost` so the ghost's eyes remain visible.
+- **System bar contrast:** forced dark `SystemBarStyle` in `enableEdgeToEdge` so status and navigation bar icons stay legible when the device is in Light Mode.
+- **Play release packaging:** bumped `versionCode` to `2` (`1.0.0-beta01`) and enabled `SYMBOL_TABLE` native debug symbols in release builds.
+
 ## [1.0.0-alpha01]
 
 First alpha. Covers the v1.0.0 "Wraith" and v1.1.0 "Banshee" roadmap milestones.
@@ -41,5 +58,6 @@ First alpha. Covers the v1.0.0 "Wraith" and v1.1.0 "Banshee" roadmap milestones.
 - Live sync with the Linux app isn't available yet. It's planned for v1.2.0.
 - Clipboard clearing after 30 seconds is best effort, because Android may stop the app first.
 
-[Unreleased]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-alpha01...HEAD
+[Unreleased]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta01...HEAD
+[1.0.0-beta01]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-alpha01...v1.0.0-beta01
 [1.0.0-alpha01]: https://github.com/kareem2099/DotGhostBoard-Android/releases/tag/v1.0.0-alpha01

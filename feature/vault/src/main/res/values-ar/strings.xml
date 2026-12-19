@@ -78,8 +78,8 @@
     <string name="backup_out_of_memory">لا توجد ذاكرة كافية. أغلق التطبيقات الأخرى وحاول مرة ثانية.</string>
     <string name="version">الإصدار ⁨%1$s⁩</string>
     <string name="limits_note">بياناتك مشفرة على هذا الجهاز. لا يستطيع أي تطبيق حماية الأسرار على هاتف مخترق، أو أثناء عرضها أو نسخها.</string>
-    <string name="tab_history">📋 السجل</string>
-    <string name="tab_vault">🔐 الخزنة</string>
+    <string name="tab_history">السجل</string>
+    <string name="tab_vault">الخزنة</string>
     <string name="section_keyboard">الكيبورد والالتقاط</string>
     <string name="keyboard_note">لا يسمح أندرويد بقراءة الحافظة إلا للكيبورد أو للتطبيق المفتوح. عند استخدام هذا الكيبورد يُلتقط ما تنسخه. ومع كيبورد آخر استخدم المشاركة، أو زر الإعدادات السريعة، أو افتح هذا التطبيق.</string>
     <string name="keyboard_enable">تفعيل الكيبورد</string>

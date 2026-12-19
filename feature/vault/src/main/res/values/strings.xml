@@ -78,8 +78,8 @@
     <string name="backup_out_of_memory">Not enough free memory. Close other apps and try again.</string>
     <string name="version">Version %1$s</string>
     <string name="limits_note">Your data is encrypted on this device. No app can protect secrets on a compromised phone, or while they are shown or copied.</string>
-    <string name="tab_history">📋 History</string>
-    <string name="tab_vault">🔐 Vault</string>
+    <string name="tab_history">History</string>
+    <string name="tab_vault">Vault</string>
     <string name="section_keyboard">Keyboard and capture</string>
     <string name="keyboard_note">Android only lets a keyboard or the open app read the clipboard. With this keyboard active, what you copy is captured. With another keyboard, use Share, the Quick Settings tile, or open this app.</string>
     <string name="keyboard_enable">Turn on the keyboard</string>
