@@ -3,7 +3,7 @@
 > Encrypted clipboard history, Vault, and privacy keyboard for Android. Part of the [**DotSuite**](https://dotsuite.dev/en) toolkit, and the companion to [DotGhostBoard for Linux](https://dotsuite.dev/en/product/dotghostboard). **[Product page](https://dotsuite.dev/en/product/dotghostboard-android)**
 
 [![Ecosystem - DotSuite](https://img.shields.io/badge/Ecosystem-DotSuite-00b4d8?style=flat-square&labelColor=333333)](https://dotsuite.dev/en)
-![Version](https://img.shields.io/badge/version-1.0.0--beta01-238636?style=flat-square&labelColor=0f0f0f)
+![Version](https://img.shields.io/badge/version-1.0.0--beta02-238636?style=flat-square&labelColor=0f0f0f)
 ![Status](https://img.shields.io/badge/status-beta-00b4d8?style=flat-square&labelColor=0f0f0f)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.3-238636?style=flat-square&labelColor=0f0f0f)
 ![Android](https://img.shields.io/badge/Android-10%2B-238636?style=flat-square&labelColor=0f0f0f)
@@ -81,6 +81,14 @@ Taken from the automated UI tests, with made-up data.
 - Import 2FA backup codes from a `.txt` file. Detected codes are shown for review before saving.
 - **`.vault` backups** that open on both Android and Linux: export with your own passphrase, import with duplicate detection.
 
+### 🔑 2FA authenticator
+
+- A **2FA** tab with each account's live code, a countdown ring, and the next code in the last 5 seconds. Tap to copy; the copy is cleared after 30 seconds.
+- Add accounts by scanning a site's QR code or typing the key. Time-based, counter-based and **Steam Guard** accounts.
+- Import from Google Authenticator transfer QR codes, Aegis, 2FAS (plain or encrypted), Bitwarden, Steam `.maFile`, and text files of `otpauth://` links. Everything is reviewed before saving, and duplicates are skipped.
+- Encrypted export in Aegis's format, favorites pinned to the top, and a coverage check for sites with a saved password but no 2FA.
+- Exporting, sending to a computer, or showing an account's QR code asks for your master password again.
+
 ### 📋 Clipboard history
 
 - Encrypted history with pins, search, and automatic `#link`, `#email`, `#ip`, `#path`, `#hash`, `#json`, and `#code` tags, using the same rules as the Linux app.
@@ -95,6 +103,7 @@ Taken from the automated UI tests, with made-up data.
 - Swipe on Delete to remove a word, and drag on the space bar to move the cursor.
 - A strip above the keys with recent clips. Tap one to paste it.
 - **Vault from the keyboard:** search and insert a secret straight into the field, without the clipboard. Matches for the current app are listed first. Inserting a secret into a field that isn't a password field takes a second tap.
+- **2FA codes:** a 2FA account types its current code, never its setup link. In fields that look like a sign-in code field, 2FA accounts are listed first.
 - **Generate:** in a password field, creates a strong password, types it, and saves it to the Vault.
 - **Password offers (off by default):** in password fields, offers to save what you typed. If the keyboard has closed, the question appears as a notification that never shows the password. You can choose "Never here" per app.
 - No dictionary, no learning, and no keystroke log. Password and private fields get no key-press highlights, and numeric password pads are shuffled.
@@ -156,7 +165,7 @@ Full details, including what the app can't protect against, are in [SECURITY.md]
 |---|---|
 | Biometric | Optional fingerprint unlock. |
 | Notifications | Password offers when the keyboard has closed, and token reminders. Neither contains a secret. |
-| Camera | Only while scanning a laptop reminder QR. Frames are decoded in memory and never saved. |
+| Camera | Only while scanning a QR code: a 2FA account, a transfer from the Linux app, a recovery sheet, or a laptop reminder. Frames are decoded in memory and never saved. |
 | Run at startup | Rescheduling token reminders after a restart. |
 | **Internet** | **None.** The `offline` build has no network permission, checked on every build by `scripts/check-offline-permissions.sh`. |
 
@@ -168,6 +177,7 @@ Full details, including what the app can't protect against, are in [SECURITY.md]
 |---|---|
 | Vault backups | Export `.vault` on either side and import on the other. |
 | Token reminders | On Linux, choose **Remind me on my phone** for a token, then scan the QR on Android. |
+| 2FA accounts | On Linux, **2FA → ⋯ → Send to phone**, then **Scan QR** on Android and type the transfer code. The other way, **2FA → ⋯ → Send to computer** on Android and **Receive from phone** on Linux, which uses the webcam. No network; encrypted with the transfer code ([format](https://github.com/kareem2099/DotGhostBoard/blob/main/docs/mobile/qr-bridge.md)). |
 | Same detection rules | The secret detector and tags are checked against vectors generated from the Linux code. |
 
 Live sync between the two is planned for v1.2.0.
@@ -259,7 +269,7 @@ Biometric prompts, the real file picker, auto-lock, and clipboard clearing need 
 | v1.3.0 | Seal | Planned | Passkey 2FA, security review, store release |
 | v2.x | — | Planned | Optional zero-knowledge relay, Vault sync, Autofill |
 
-The full roadmaps are in the Linux repository: [v1.x](https://github.com/kareem2099/DotGhostBoard/blob/main/docs/mobile/roadmap-v1.x.md) and [v2.x](https://github.com/kareem2099/DotGhostBoard/blob/main/docs/mobile/roadmap-v2.x.md).
+Design notes are in the Linux repository: [desktop changes for Android](https://github.com/kareem2099/DotGhostBoard/blob/main/docs/mobile/desktop-changes.md) and the [QR bridge format](https://github.com/kareem2099/DotGhostBoard/blob/main/docs/mobile/qr-bridge.md).
 
 ---
 

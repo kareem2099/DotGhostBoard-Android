@@ -45,6 +45,35 @@ class GhostSettings(context: Context) {
         get() = preferences.getStringSet("never_offer_packages", emptySet()).orEmpty()
         set(value) = preferences.edit().putStringSet("never_offer_packages", value).apply()
 
+    var autoBackupTreeUri: String?
+        get() = preferences.getString("auto_backup_tree_uri", null)
+        set(value) = preferences.edit().putString("auto_backup_tree_uri", value).apply()
+
+    var autoBackupFolderLabel: String?
+        get() = preferences.getString("auto_backup_folder_label", null)
+        set(value) = preferences.edit().putString("auto_backup_folder_label", value).apply()
+
+    var autoBackupIncludePinned: Boolean
+        get() = preferences.getBoolean("auto_backup_include_pinned", true)
+        set(value) = preferences.edit().putBoolean("auto_backup_include_pinned", value).apply()
+
+    var lastBackupAtMs: Long
+        get() = preferences.getLong("last_backup_at_ms", 0L)
+        set(value) = preferences.edit().putLong("last_backup_at_ms", value).apply()
+
+    var lastDataChangeAtMs: Long
+        get() = preferences.getLong("last_data_change_at_ms", 0L)
+        set(value) = preferences.edit().putLong("last_data_change_at_ms", value).apply()
+
+    var lastBackupFingerprint: String?
+        get() = preferences.getString("last_backup_fingerprint", null)
+        set(value) = preferences.edit().putString("last_backup_fingerprint", value).apply()
+
+    /** Opt-in anti-theft protection: erases local Vault after 10 consecutive wrong passwords. */
+    var autoWipeEnabled: Boolean
+        get() = preferences.getBoolean("auto_wipe_enabled", false)
+        set(value) = preferences.edit().putBoolean("auto_wipe_enabled", value).apply()
+
     companion object {
         const val DEFAULT_RETENTION = 200
     }
@@ -66,6 +95,8 @@ interface GhostHost {
     val lockManager: LockManager
     val capture: CaptureCenter
     val settings: GhostSettings
+    val autoBackup: AutoBackupManager
+    val auditLog: SecurityAuditLog
 
     /** Keeps the session open for this long unless something else locks it first. */
     fun keepUnlockedFor(millis: Long)

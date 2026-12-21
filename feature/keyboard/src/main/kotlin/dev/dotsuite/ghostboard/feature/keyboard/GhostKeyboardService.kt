@@ -50,6 +50,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
 
     private var field = EMPTY_FIELD
     private var fieldPackage: String? = null
+    private var codeField = false
     private var typedPassword: String? = null
     private var alreadySavedPassword: String? = null
 
@@ -113,6 +114,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         super.onStartInput(attribute, restarting)
         field = attribute.toFieldInfo()
         fieldPackage = attribute.packageName
+        codeField = attribute.isCodeField()
         typedPassword = null
         alreadySavedPassword = null
         pendingVaultConfirmId = null
@@ -122,6 +124,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         super.onStartInputView(info, restarting)
         field = info.toFieldInfo()
         fieldPackage = info.packageName
+        codeField = info.isCodeField()
         vaultOpen = false
         vaultQuery = ""
         pendingVaultConfirmId = null
@@ -152,6 +155,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         clearTransientSecrets()
         field = EMPTY_FIELD
         fieldPackage = null
+        codeField = false
         keyboardView?.hidePopups()
         super.onFinishInput()
     }
@@ -283,8 +287,10 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onVaultEntry(id: String) {
         if (!KeyboardSecurity.canAccessVault(locked, field)) return
-        val secret = vaultRecords().firstOrNull { it.id == id }?.secret ?: return
-        if (KeyboardSecurity.requiresNonPasswordConfirmation(field) && pendingVaultConfirmId != id) {
+        val record = vaultRecords().firstOrNull { it.id == id } ?: return
+        // For a 2FA account this is the current code, not the stored link.
+        val secret = KeyboardSecurity.textToType(record, System.currentTimeMillis() / 1000.0) ?: return
+        if (KeyboardSecurity.needsConfirmBeforeTyping(record, field) && pendingVaultConfirmId != id) {
             pendingVaultConfirmId = id
             host.keepUnlockedFor(VAULT_IDLE_MS)
             refresh()
@@ -413,6 +419,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         appTitle = fieldPackage?.let { appTitle() },
         packageName = fieldPackage,
         maxResults = MAX_VAULT_RESULTS,
+        codeField = codeField,
     )
 
     private fun refresh() {
@@ -506,6 +513,13 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
             noPersonalizedLearning = imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0,
             isOwnApp = packageName == this@GhostKeyboardService.packageName,
         )
+    }
+
+    private fun EditorInfo.isCodeField(): Boolean {
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val numeric = inputClass == InputType.TYPE_CLASS_NUMBER && variation != InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        return KeyboardSecurity.looksLikeCodeField(hintText?.toString(), fieldName, numeric)
     }
 
     private fun appTitle(): String {

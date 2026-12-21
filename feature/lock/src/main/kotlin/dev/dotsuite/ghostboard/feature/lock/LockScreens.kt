@@ -45,7 +45,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.dotsuite.ghostboard.core.crypto.GuardianShard
 import dev.dotsuite.ghostboard.core.crypto.KeyHierarchy
+import dev.dotsuite.ghostboard.core.crypto.ShamirRecovery
+import dev.dotsuite.ghostboard.core.crypto.ShardCombineError
+import dev.dotsuite.ghostboard.core.crypto.ShardCombineResult
 import dev.dotsuite.ghostboard.core.data.LockManager
 import dev.dotsuite.ghostboard.core.data.PendingRecoveryKit
 import dev.dotsuite.ghostboard.core.data.RecoveryResult
@@ -117,7 +121,10 @@ fun NewPasswordForm(
 }
 
 @Composable
-fun SetupScreen(lockManager: LockManager) {
+fun SetupScreen(
+    lockManager: LockManager,
+    onRestoreBackup: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -148,6 +155,29 @@ fun SetupScreen(lockManager: LockManager) {
                 )
             }
         }
+        if (onRestoreBackup != null) {
+            GhostCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.restore_entry_sub),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GhostColors.Muted,
+                    )
+                    GhostOutlinedButton(
+                        onClick = onRestoreBackup,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().testTag("restore_backup"),
+                    ) {
+                        Icon(GhostIcons.Backup, contentDescription = null, tint = GhostColors.Green, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.restore_entry_cta))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -157,6 +187,7 @@ fun UnlockScreen(lockManager: LockManager, authenticator: BiometricAuthenticator
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<UnlockError?>(null) }
+    var attemptsLeft by remember { mutableStateOf(lockManager.remainingAttemptsBeforeWipe()) }
     var waitUntilMs by remember { mutableLongStateOf(0L) }
     var waitSeconds by remember { mutableLongStateOf(0L) }
     val biometric = remember { lockManager.biometricUnlockAvailable() && authenticator.isAvailable() }
@@ -169,10 +200,16 @@ fun UnlockScreen(lockManager: LockManager, authenticator: BiometricAuthenticator
         error = null
         scope.launch {
             when (val result = lockManager.unlockWithPassword(password)) {
-                UnlockResult.Success -> Unit
-                UnlockResult.WrongPassword -> error = UnlockError.WRONG_PASSWORD
+                UnlockResult.Success, UnlockResult.Wiped -> Unit
+                UnlockResult.WrongPassword -> {
+                    error = UnlockError.WRONG_PASSWORD
+                    attemptsLeft = lockManager.remainingAttemptsBeforeWipe()
+                }
                 UnlockResult.OutOfMemory -> error = UnlockError.OUT_OF_MEMORY
-                is UnlockResult.Wait -> waitUntilMs = System.currentTimeMillis() + result.millis
+                is UnlockResult.Wait -> {
+                    waitUntilMs = System.currentTimeMillis() + result.millis
+                    attemptsLeft = lockManager.remainingAttemptsBeforeWipe()
+                }
             }
             busy = false
         }
@@ -230,6 +267,9 @@ fun UnlockScreen(lockManager: LockManager, authenticator: BiometricAuthenticator
                     null -> Unit
                 }
                 if (waitSeconds > 0) ErrorText(stringResource(R.string.retry_wait, waitSeconds))
+                attemptsLeft?.let { left ->
+                    GhostNotice(stringResource(R.string.wipe_warning_attempts, left))
+                }
                 GhostButton(
                     onClick = ::submitUnlock,
                     enabled = !busy && password.isNotEmpty() && waitSeconds == 0L,
@@ -269,14 +309,47 @@ fun UnlockScreen(lockManager: LockManager, authenticator: BiometricAuthenticator
 private enum class UnlockError { WRONG_PASSWORD, OUT_OF_MEMORY, BIOMETRIC_CHANGED }
 
 @Composable
-fun RecoveryEntryScreen(lockManager: LockManager, onCancel: () -> Unit) {
+fun RecoveryEntryScreen(
+    lockManager: LockManager,
+    onCancel: () -> Unit,
+    onScanRecoveryQr: (((String) -> Unit) -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
+    var shardsMode by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
+    var shard1 by remember { mutableStateOf("") }
+    var shard2 by remember { mutableStateOf("") }
+    var shardErrorRes by remember { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<RecoveryResult?>(null) }
 
     fun submit() {
-        if (busy || input.isBlank()) return
+        if (busy) return
+        if (shardsMode) {
+            if (shard1.isBlank() || shard2.isBlank()) return
+            shardErrorRes = null
+            result = null
+            when (val combined = ShamirRecovery.combine(shard1, shard2)) {
+                is ShardCombineResult.Failure -> {
+                    shardErrorRes = when (combined.error) {
+                        ShardCombineError.DUPLICATE_INDEX -> R.string.shard_err_duplicate
+                        ShardCombineError.INVALID_SHARD, ShardCombineError.INCOMPATIBLE_SET -> R.string.shard_err_invalid
+                    }
+                    return
+                }
+                is ShardCombineResult.Success -> {
+                    val keyDisplay = combined.key.display()
+                    combined.key.clear()
+                    busy = true
+                    scope.launch {
+                        result = lockManager.unlockWithRecovery(keyDisplay)
+                        busy = false
+                    }
+                }
+            }
+            return
+        }
+        if (input.isBlank()) return
         busy = true
         scope.launch {
             result = lockManager.unlockWithRecovery(input)
@@ -296,29 +369,71 @@ fun RecoveryEntryScreen(lockManager: LockManager, onCancel: () -> Unit) {
                 modifier = Modifier.padding(18.dp).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    label = { Text(stringResource(R.string.recovery_key)) },
-                    enabled = !busy,
-                    isError = result == RecoveryResult.TYPO || result == RecoveryResult.WRONG_KEY,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = GhostColors.Field,
-                        unfocusedContainerColor = GhostColors.Field,
-                        focusedBorderColor = GhostColors.GreenBorder,
-                        unfocusedBorderColor = GhostColors.FieldBorder,
-                        cursorColor = GhostColors.Green,
-                    ),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Characters,
-                        keyboardType = KeyboardType.Password,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    modifier = Modifier.fillMaxWidth().testTag("recovery_input"),
-                )
+                if (!shardsMode) {
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        label = { Text(stringResource(R.string.recovery_key)) },
+                        enabled = !busy,
+                        isError = result == RecoveryResult.TYPO || result == RecoveryResult.WRONG_KEY,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = GhostColors.Field,
+                            unfocusedContainerColor = GhostColors.Field,
+                            focusedBorderColor = GhostColors.GreenBorder,
+                            unfocusedBorderColor = GhostColors.FieldBorder,
+                            cursorColor = GhostColors.Green,
+                        ),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Characters,
+                            keyboardType = KeyboardType.Password,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        modifier = Modifier.fillMaxWidth().testTag("recovery_input"),
+                    )
+                    if (onScanRecoveryQr != null) {
+                        GhostOutlinedButton(
+                            onClick = {
+                                onScanRecoveryQr { scanned ->
+                                    if (ShamirRecovery.isValidShard(scanned)) {
+                                        shardsMode = true
+                                        shard1 = scanned
+                                        shardErrorRes = null
+                                    } else {
+                                        input = scanned
+                                    }
+                                    result = null
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().testTag("recovery_scan_qr"),
+                        ) {
+                            Icon(GhostIcons.QrCode, contentDescription = null, tint = GhostColors.Green, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.scan_recovery_qr))
+                        }
+                    }
+                } else {
+                    ShardInputField(
+                        value = shard1,
+                        onValueChange = { shard1 = it; shardErrorRes = null; result = null },
+                        label = stringResource(R.string.shard_first_label),
+                        enabled = !busy,
+                        onScanQr = onScanRecoveryQr,
+                        modifier = Modifier.testTag("recovery_shard_1"),
+                    )
+                    ShardInputField(
+                        value = shard2,
+                        onValueChange = { shard2 = it; shardErrorRes = null; result = null },
+                        label = stringResource(R.string.shard_second_label),
+                        enabled = !busy,
+                        onScanQr = onScanRecoveryQr,
+                        modifier = Modifier.testTag("recovery_shard_2"),
+                    )
+                    shardErrorRes?.let { ErrorText(stringResource(it)) }
+                }
                 when (result) {
                     RecoveryResult.TYPO -> ErrorText(stringResource(R.string.recovery_typo))
                     RecoveryResult.WRONG_KEY -> ErrorText(stringResource(R.string.recovery_wrong))
@@ -326,15 +441,75 @@ fun RecoveryEntryScreen(lockManager: LockManager, onCancel: () -> Unit) {
                 }
                 GhostButton(
                     onClick = ::submit,
-                    enabled = !busy && input.isNotBlank(),
+                    enabled = !busy && if (shardsMode) (shard1.isNotBlank() && shard2.isNotBlank()) else input.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().testTag("recovery_submit"),
                 ) {
                     Text(stringResource(R.string.recovery_continue))
+                }
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TextButton(
+                        onClick = {
+                            shardsMode = !shardsMode
+                            shardErrorRes = null
+                            result = null
+                        },
+                        enabled = !busy,
+                    ) {
+                        Text(
+                            text = stringResource(if (shardsMode) R.string.shards_mode_single else R.string.shards_mode_toggle),
+                            color = GhostColors.GreenSoft,
+                        )
+                    }
                 }
             }
         }
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             TextButton(onClick = onCancel) { Text(stringResource(R.string.back), color = GhostColors.Muted) }
+        }
+    }
+}
+
+@Composable
+internal fun ShardInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    enabled: Boolean,
+    onScanQr: (((String) -> Unit) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            enabled = enabled,
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = GhostColors.Field,
+                unfocusedContainerColor = GhostColors.Field,
+                focusedBorderColor = GhostColors.GreenBorder,
+                unfocusedBorderColor = GhostColors.FieldBorder,
+                cursorColor = GhostColors.Green,
+            ),
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+            ),
+            modifier = modifier.fillMaxWidth(),
+        )
+        if (onScanQr != null) {
+            GhostOutlinedButton(
+                onClick = { onScanQr(onValueChange) },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(GhostIcons.QrCode, contentDescription = null, tint = GhostColors.Green, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.shard_scan_btn))
+            }
         }
     }
 }
@@ -377,7 +552,13 @@ fun PasswordResetScreen(lockManager: LockManager) {
  * The key can't be copied or screenshotted here, on purpose.
  */
 @Composable
-fun RecoveryKitScreen(lockManager: LockManager, onCancel: (() -> Unit)? = null, onConfirmed: () -> Unit = {}) {
+fun RecoveryKitScreen(
+    lockManager: LockManager,
+    onCancel: (() -> Unit)? = null,
+    onConfirmed: () -> Unit = {},
+    onSaveEmergencyPdf: ((groups: List<String>, qrPayload: String) -> Unit)? = null,
+    onSaveGuardianShardsPdf: ((shards: List<GuardianShard>) -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     val kit: PendingRecoveryKit = remember { lockManager.newRecoveryKit() }
     val checkIndex = remember(kit) { Random.nextInt(kit.groups.size) }
@@ -430,6 +611,31 @@ fun RecoveryKitScreen(lockManager: LockManager, onCancel: (() -> Unit)? = null, 
                         modifier = Modifier.testTag("kit_key"),
                     )
                 }
+            }
+            if (onSaveEmergencyPdf != null) {
+                GhostOutlinedButton(
+                    onClick = { onSaveEmergencyPdf(kit.groups, kit.qrPayload) },
+                    modifier = Modifier.fillMaxWidth().testTag("kit_save_pdf"),
+                ) {
+                    Icon(GhostIcons.QrCode, contentDescription = null, tint = GhostColors.Green, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.kit_save_pdf))
+                }
+            }
+            if (onSaveGuardianShardsPdf != null) {
+                GhostOutlinedButton(
+                    onClick = { onSaveGuardianShardsPdf(kit.splitGuardianShards()) },
+                    modifier = Modifier.fillMaxWidth().testTag("kit_save_shards"),
+                ) {
+                    Icon(GhostIcons.Shield, contentDescription = null, tint = GhostColors.GreenSoft, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.kit_save_shards_pdf))
+                }
+                Text(
+                    text = stringResource(R.string.kit_shards_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GhostColors.Muted,
+                )
             }
             GhostButton(
                 onClick = { writtenDown = true },
@@ -568,7 +774,7 @@ private fun BrandHero(
 
 /** Compact inline header (icon beside title) for Recovery, Reset, and Kit screens. */
 @Composable
-private fun InlineScreenHeader(
+internal fun InlineScreenHeader(
     icon: ImageVector,
     title: String,
     subtitle: String? = null,

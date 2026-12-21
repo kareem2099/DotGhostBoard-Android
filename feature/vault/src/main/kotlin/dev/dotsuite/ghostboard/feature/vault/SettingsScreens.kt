@@ -8,6 +8,8 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,12 +20,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -41,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -54,22 +59,32 @@ import dev.dotsuite.ghostboard.core.crypto.KeyHierarchy
 import dev.dotsuite.ghostboard.core.crypto.VaultBackup
 import dev.dotsuite.ghostboard.core.crypto.VaultBackupError
 import dev.dotsuite.ghostboard.core.crypto.VaultBackupException
+import dev.dotsuite.ghostboard.core.data.AuditEntry
+import dev.dotsuite.ghostboard.core.data.AuditEventType
+import dev.dotsuite.ghostboard.core.data.BackupHealth
 import dev.dotsuite.ghostboard.core.data.GhostHost
+import dev.dotsuite.ghostboard.core.data.HistoryRepository
 import dev.dotsuite.ghostboard.core.data.ImportResult
 import dev.dotsuite.ghostboard.core.data.LockManager
 import dev.dotsuite.ghostboard.core.data.VaultRepository
+import dev.dotsuite.ghostboard.core.data.VerifyBackupResult
 import dev.dotsuite.ghostboard.core.ui.GhostBadge
+import dev.dotsuite.ghostboard.core.ui.GhostButton
 import dev.dotsuite.ghostboard.core.ui.GhostCard
 import dev.dotsuite.ghostboard.core.ui.GhostColors
 import dev.dotsuite.ghostboard.core.ui.GhostIcons
+import dev.dotsuite.ghostboard.core.ui.GhostNotice
 import dev.dotsuite.ghostboard.core.ui.GhostOutlinedButton
 import dev.dotsuite.ghostboard.core.ui.GhostSectionHeader
+import dev.dotsuite.ghostboard.core.ui.GhostText
 import dev.dotsuite.ghostboard.feature.lock.BiometricAuthenticator
 import dev.dotsuite.ghostboard.feature.lock.NewPasswordForm
 import dev.dotsuite.ghostboard.feature.lock.SecretField
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.text.DateFormat
 import java.time.LocalDate
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,10 +97,12 @@ internal fun SettingsScreen(
     host: GhostHost,
     lockManager: LockManager,
     repository: VaultRepository,
+    history: HistoryRepository,
     authenticator: BiometricAuthenticator,
     versionName: String,
     onChangePassword: () -> Unit,
     onNewRecoveryKit: () -> Unit,
+    onScanRecoveryQr: (((String) -> Unit) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val unreadable by repository.unreadableCount.collectAsState()
@@ -109,9 +126,19 @@ internal fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     GhostSectionHeader(GhostIcons.Shield, stringResource(R.string.section_security))
+                    val unseenFailures by host.auditLog.unseenFailures.collectAsState()
+                    if (unseenFailures > 0) {
+                        GhostNotice(stringResource(R.string.intrusion_alert, unseenFailures))
+                    }
                     BiometricRow(lockManager, authenticator)
                     Text(stringResource(R.string.full_unlock_note), style = MaterialTheme.typography.bodySmall, color = GhostColors.Muted)
                     Text(stringResource(R.string.auto_lock_note), style = MaterialTheme.typography.bodySmall, color = GhostColors.Muted)
+                    var autoWipe by remember { mutableStateOf(host.settings.autoWipeEnabled) }
+                    SwitchRow(R.string.auto_wipe_title, autoWipe, "auto_wipe_switch") {
+                        autoWipe = it
+                        host.settings.autoWipeEnabled = it
+                    }
+                    Text(stringResource(R.string.auto_wipe_note), style = MaterialTheme.typography.bodySmall, color = GhostColors.Muted)
                     GhostOutlinedButton(onClick = onChangePassword, modifier = Modifier.fillMaxWidth().testTag("change_password")) {
                         Icon(GhostIcons.Key, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(8.dp))
@@ -122,6 +149,7 @@ internal fun SettingsScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.new_recovery_kit))
                     }
+                    SecurityAuditLogButton(host)
                 }
             }
 
@@ -136,15 +164,18 @@ internal fun SettingsScreen(
                 }
             }
 
-            // Backup section
+            // Backup & Disaster Recovery section
             GhostCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     GhostSectionHeader(GhostIcons.Backup, stringResource(R.string.section_backup))
+                    BackupHealthBanner(host)
                     Text(stringResource(R.string.backup_note), style = MaterialTheme.typography.bodySmall, color = GhostColors.Muted)
-                    BackupButtons(repository)
+                    AutoBackupMirrorSection(host)
+                    HorizontalDivider(color = GhostColors.CardBorder)
+                    BackupButtons(host, lockManager, repository, history, onScanRecoveryQr)
                 }
             }
 
@@ -167,6 +198,236 @@ internal fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BackupHealthBanner(host: GhostHost) {
+    val status by host.autoBackup.status.collectAsState()
+    val timeLabel = remember(status.lastBackupAtMs) {
+        if (status.lastBackupAtMs > 0L) {
+            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(status.lastBackupAtMs))
+        } else {
+            null
+        }
+    }
+    when (status.health) {
+        BackupHealth.MIRROR_SYNCED, BackupHealth.MANUAL_CURRENT -> {
+            val label = stringResource(
+                if (status.health == BackupHealth.MIRROR_SYNCED) R.string.backup_health_synced else R.string.backup_health_current,
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(GhostColors.GreenDark)
+                    .border(1.dp, GhostColors.GreenBorder, RoundedCornerShape(10.dp))
+                    .padding(12.dp),
+            ) {
+                GhostBadge(label, icon = GhostIcons.Check, color = GhostColors.Green)
+                if (timeLabel != null) {
+                    Text(stringResource(R.string.backup_last_time, timeLabel), style = GhostText.Meta, color = GhostColors.GreenSoft)
+                }
+                status.fingerprint?.let { fp ->
+                    Text(stringResource(R.string.backup_fingerprint, fp), style = GhostText.Meta, color = GhostColors.Muted)
+                }
+            }
+        }
+        BackupHealth.SYNCING -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(GhostColors.Field)
+                    .border(1.dp, GhostColors.FieldBorder, RoundedCornerShape(10.dp))
+                    .padding(12.dp),
+            ) {
+                CircularProgressIndicator(color = GhostColors.Green, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.backup_health_syncing), style = MaterialTheme.typography.bodySmall, color = GhostColors.GreenSoft)
+            }
+        }
+        BackupHealth.FOLDER_UNAVAILABLE -> GhostNotice(stringResource(R.string.backup_health_unavailable))
+        BackupHealth.OUTDATED -> GhostNotice(stringResource(R.string.backup_health_outdated))
+        BackupHealth.NEVER_BACKED_UP -> GhostNotice(stringResource(R.string.backup_health_never))
+    }
+}
+
+@Composable
+private fun AutoBackupMirrorSection(host: GhostHost) {
+    val status by host.autoBackup.status.collectAsState()
+    val scope = rememberCoroutineScope()
+    var verifying by remember { mutableStateOf(false) }
+    var verifyResult by remember { mutableStateOf<VerifyBackupResult?>(null) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            verifyResult = null
+            host.autoBackup.connectFolder(uri)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.auto_backup_title), style = MaterialTheme.typography.labelLarge, color = GhostColors.Text)
+        Text(stringResource(R.string.auto_backup_desc), style = MaterialTheme.typography.bodySmall, color = GhostColors.Muted)
+        if (!status.hasFolder) {
+            GhostButton(
+                onClick = { pickFolder.launch(null) },
+                modifier = Modifier.fillMaxWidth().testTag("auto_backup_choose"),
+            ) {
+                Icon(GhostIcons.Backup, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.auto_backup_choose))
+            }
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(GhostColors.Field)
+                    .border(1.dp, GhostColors.FieldBorder, RoundedCornerShape(10.dp))
+                    .padding(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.auto_backup_folder, status.folderLabel.orEmpty()),
+                    style = GhostText.Item,
+                    color = GhostColors.GreenSoft,
+                )
+                SwitchRow(R.string.auto_backup_include_pinned, status.includePinned, "auto_backup_pinned_switch") {
+                    host.autoBackup.setIncludePinned(it)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    GhostButton(
+                        onClick = {
+                            verifyResult = null
+                            scope.launch { host.autoBackup.syncNow() }
+                        },
+                        enabled = status.health != BackupHealth.SYNCING && !verifying,
+                        modifier = Modifier.weight(1f).testTag("auto_backup_sync"),
+                    ) {
+                        Text(stringResource(R.string.auto_backup_sync_now))
+                    }
+                    GhostOutlinedButton(
+                        onClick = {
+                            verifying = true
+                            verifyResult = null
+                            scope.launch {
+                                verifyResult = host.autoBackup.verifyMirrorNow()
+                                verifying = false
+                            }
+                        },
+                        enabled = status.health != BackupHealth.SYNCING && !verifying,
+                        modifier = Modifier.weight(1f).testTag("auto_backup_verify"),
+                    ) {
+                        Text(stringResource(R.string.auto_backup_verify))
+                    }
+                }
+                verifyResult?.let { result ->
+                    when (result) {
+                        is VerifyBackupResult.Verified -> Text(
+                            text = stringResource(R.string.verify_ok, result.secretCount, result.pinnedCount, result.fingerprint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GhostColors.GreenSoft,
+                        )
+                        VerifyBackupResult.TamperedOrCorrupt -> Text(
+                            text = stringResource(R.string.verify_tampered),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        VerifyBackupResult.Missing -> Text(
+                            text = stringResource(R.string.verify_missing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GhostColors.Warning,
+                        )
+                        VerifyBackupResult.Locked -> Unit
+                    }
+                }
+                GhostOutlinedButton(
+                    onClick = {
+                        verifyResult = null
+                        host.autoBackup.disconnectFolder()
+                    },
+                    danger = true,
+                    modifier = Modifier.fillMaxWidth().testTag("auto_backup_disconnect"),
+                ) {
+                    Text(stringResource(R.string.auto_backup_disconnect))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecurityAuditLogButton(host: GhostHost) {
+    var open by remember { mutableStateOf(false) }
+    val entries by host.auditLog.entries.collectAsState()
+    GhostOutlinedButton(
+        onClick = {
+            host.auditLog.acknowledgeFailures()
+            open = true
+        },
+        modifier = Modifier.fillMaxWidth().testTag("security_audit_log"),
+    ) {
+        Icon(GhostIcons.Info, contentDescription = null, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.audit_log_button))
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            containerColor = GhostColors.CardElevated,
+            title = { Text(stringResource(R.string.audit_log_title)) },
+            text = {
+                if (entries.isEmpty()) {
+                    Text(stringResource(R.string.audit_log_empty), color = GhostColors.Muted)
+                } else {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        entries.forEach { entry -> AuditRow(entry) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { open = false }) { Text(stringResource(R.string.ok), color = GhostColors.Green) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AuditRow(entry: AuditEntry) {
+    val labelRes = when (entry.type) {
+        AuditEventType.UNLOCK_PASSWORD -> R.string.audit_unlock_pw
+        AuditEventType.UNLOCK_BIOMETRIC -> R.string.audit_unlock_bio
+        AuditEventType.UNLOCK_FAILED -> R.string.audit_unlock_fail
+        AuditEventType.RECOVERY_USED -> R.string.audit_recovery
+        AuditEventType.PASSWORD_CHANGED -> R.string.audit_pw_changed
+        AuditEventType.RECOVERY_KIT_ROTATED -> R.string.audit_kit_rotated
+        AuditEventType.BACKUP_SYNCED -> R.string.audit_backup_synced
+        AuditEventType.BACKUP_VERIFIED -> R.string.audit_backup_verified
+        AuditEventType.BACKUP_EXPORTED -> R.string.audit_backup_exported
+        AuditEventType.AUTO_WIPE_TRIGGERED -> R.string.audit_auto_wipe
+    }
+    val tint = when (entry.type) {
+        AuditEventType.UNLOCK_FAILED, AuditEventType.AUTO_WIPE_TRIGGERED -> GhostColors.Danger
+        AuditEventType.RECOVERY_USED -> GhostColors.Warning
+        AuditEventType.BACKUP_VERIFIED, AuditEventType.BACKUP_SYNCED -> GhostColors.GreenSoft
+        else -> GhostColors.Text
+    }
+    val time = remember(entry.timestampMs) {
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.timestampMs))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = if (entry.detail != null) "${stringResource(labelRes)} · ${entry.detail}" else stringResource(labelRes),
+            style = MaterialTheme.typography.bodySmall,
+            color = tint,
+        )
+        Text(time, style = GhostText.Meta)
     }
 }
 
@@ -360,25 +621,41 @@ private fun BiometricRow(lockManager: LockManager, authenticator: BiometricAuthe
     if (failed) Text(stringResource(R.string.biometric_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 }
 
+private sealed interface ExportRequest {
+    data class Standard(val passphrase: String) : ExportRequest
+    data class Recovery(val includePinned: Boolean) : ExportRequest
+}
+
 @Composable
-private fun BackupButtons(repository: VaultRepository) {
+private fun BackupButtons(
+    host: GhostHost,
+    lockManager: LockManager,
+    repository: VaultRepository,
+    history: HistoryRepository,
+    onScanRecoveryQr: (((String) -> Unit) -> Unit)?,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<BackupMessage?>(null) }
     var busy by remember { mutableStateOf(false) }
     var exportDialog by remember { mutableStateOf(false) }
-    var exportPassphrase by remember { mutableStateOf<String?>(null) }
+    var pendingExport by remember { mutableStateOf<ExportRequest?>(null) }
     var importBytes by remember { mutableStateOf<ByteArray?>(null) }
 
     val createDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE),
     ) { uri ->
-        val passphrase = exportPassphrase
-        exportPassphrase = null
-        if (uri == null || passphrase == null) return@rememberLauncherForActivityResult
+        val req = pendingExport
+        pendingExport = null
+        if (uri == null || req == null) return@rememberLauncherForActivityResult
         busy = true
         scope.launch {
-            message = exportTo(context, uri, repository, passphrase)
+            val (result, fp) = when (req) {
+                is ExportRequest.Standard -> exportStandardTo(context, uri, repository, req.passphrase)
+                is ExportRequest.Recovery -> exportRecoveryTo(context, uri, lockManager, req.includePinned)
+            }
+            if (result == BackupMessage.Exported) host.autoBackup.markManualBackupDone(fp)
+            message = result
             busy = false
         }
     }
@@ -412,21 +689,23 @@ private fun BackupButtons(repository: VaultRepository) {
     if (exportDialog) {
         ExportDialog(
             onDismiss = { exportDialog = false },
-            onConfirm = { passphrase ->
+            onConfirm = { request ->
                 exportDialog = false
-                exportPassphrase = passphrase
-                createDocument.launch("dotghostboard-${LocalDate.now()}.vault")
+                pendingExport = request
+                val suffix = if (request is ExportRequest.Recovery) "-recovery" else ""
+                createDocument.launch("dotghostboard-${LocalDate.now()}$suffix.vault")
             },
         )
     }
     importBytes?.let { bytes ->
         ImportDialog(
             onDismiss = { importBytes = null },
+            onScanRecoveryQr = onScanRecoveryQr,
             onConfirm = { passphrase ->
                 importBytes = null
                 busy = true
                 scope.launch {
-                    message = importFrom(bytes, passphrase, repository)
+                    message = importFrom(bytes, passphrase, repository, history)
                     busy = false
                 }
             },
@@ -436,7 +715,7 @@ private fun BackupButtons(repository: VaultRepository) {
 
 private sealed interface BackupMessage {
     data object Exported : BackupMessage
-    data class Imported(val result: ImportResult) : BackupMessage
+    data class Imported(val result: ImportResult, val pinnedImported: Int = 0) : BackupMessage
     data object WrongPassphrase : BackupMessage
     data object NotABackup : BackupMessage
     data object Unsupported : BackupMessage
@@ -452,7 +731,11 @@ private sealed interface BackupMessage {
 private fun BackupMessageText(message: BackupMessage) {
     val text = when (message) {
         BackupMessage.Exported -> stringResource(R.string.export_done)
-        is BackupMessage.Imported -> stringResource(R.string.import_done, message.result.imported, message.result.skipped)
+        is BackupMessage.Imported -> if (message.pinnedImported > 0) {
+            stringResource(R.string.import_done_with_clips, message.result.imported, message.pinnedImported, message.result.skipped)
+        } else {
+            stringResource(R.string.import_done, message.result.imported, message.result.skipped)
+        }
         BackupMessage.WrongPassphrase -> stringResource(R.string.backup_wrong_passphrase)
         BackupMessage.NotABackup -> stringResource(R.string.backup_not_vault)
         BackupMessage.Unsupported -> stringResource(R.string.backup_unsupported)
@@ -472,25 +755,47 @@ private fun BackupMessageText(message: BackupMessage) {
     )
 }
 
-private suspend fun exportTo(
+private suspend fun exportStandardTo(
     context: Context,
     uri: Uri,
     repository: VaultRepository,
     passphrase: String,
-): BackupMessage = withContext(Dispatchers.Default) {
+): Pair<BackupMessage, String?> = withContext(Dispatchers.Default) {
     try {
         val bytes = VaultBackup.create(repository.exportItems(), passphrase)
         withContext(Dispatchers.IO) {
             val stream = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
             stream.use { it.write(bytes) }
         }
-        BackupMessage.Exported
+        BackupMessage.Exported to VaultBackup.shortFingerprint(bytes)
     } catch (error: VaultBackupException) {
-        if (error.error == VaultBackupError.TOO_LARGE) BackupMessage.TooLarge else BackupMessage.WriteFailed
+        (if (error.error == VaultBackupError.TOO_LARGE) BackupMessage.TooLarge else BackupMessage.WriteFailed) to null
     } catch (_: IOException) {
-        BackupMessage.WriteFailed
+        BackupMessage.WriteFailed to null
     } catch (_: OutOfMemoryError) {
-        BackupMessage.OutOfMemory
+        BackupMessage.OutOfMemory to null
+    }
+}
+
+private suspend fun exportRecoveryTo(
+    context: Context,
+    uri: Uri,
+    lockManager: LockManager,
+    includePinned: Boolean,
+): Pair<BackupMessage, String?> = withContext(Dispatchers.Default) {
+    try {
+        val bytes = lockManager.createRecoveryBackupV3(includePinned) ?: return@withContext BackupMessage.Locked to null
+        withContext(Dispatchers.IO) {
+            val stream = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
+            stream.use { it.write(bytes) }
+        }
+        BackupMessage.Exported to VaultBackup.shortFingerprint(bytes)
+    } catch (error: VaultBackupException) {
+        (if (error.error == VaultBackupError.TOO_LARGE) BackupMessage.TooLarge else BackupMessage.WriteFailed) to null
+    } catch (_: IOException) {
+        BackupMessage.WriteFailed to null
+    } catch (_: OutOfMemoryError) {
+        BackupMessage.OutOfMemory to null
     }
 }
 
@@ -498,10 +803,13 @@ private suspend fun importFrom(
     bytes: ByteArray,
     passphrase: String,
     repository: VaultRepository,
+    history: HistoryRepository,
 ): BackupMessage = withContext(Dispatchers.Default) {
     try {
-        val items = VaultBackup.open(bytes, passphrase)
-        repository.import(items)?.let(BackupMessage::Imported) ?: BackupMessage.Locked
+        val bundle = VaultBackup.openBundle(bytes, passphrase)
+        val result = repository.import(bundle.items) ?: return@withContext BackupMessage.Locked
+        val pinnedImported = if (bundle.pinnedClips.isNotEmpty()) history.importPinnedClips(bundle.pinnedClips) else 0
+        BackupMessage.Imported(result, pinnedImported)
     } catch (error: VaultBackupException) {
         when (error.error) {
             VaultBackupError.AUTH_FAILED -> BackupMessage.WrongPassphrase
@@ -536,7 +844,9 @@ private suspend fun readLimited(context: Context, uri: Uri): ByteArray? = withCo
 }
 
 @Composable
-private fun ExportDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+private fun ExportDialog(onDismiss: () -> Unit, onConfirm: (ExportRequest) -> Unit) {
+    var recoveryMode by remember { mutableStateOf(false) }
+    var includePinned by remember { mutableStateOf(true) }
     var passphrase by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     AlertDialog(
@@ -545,15 +855,43 @@ private fun ExportDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
         title = { Text(stringResource(R.string.export_backup)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.export_body), color = GhostColors.Muted)
-                SecretField(passphrase, { passphrase = it }, stringResource(R.string.backup_passphrase), Modifier.testTag("export_passphrase"), imeAction = ImeAction.Next)
-                SecretField(confirm, { confirm = it }, stringResource(R.string.backup_passphrase_confirm), Modifier.testTag("export_confirm"), imeAction = ImeAction.Done)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterChip(
+                        selected = !recoveryMode,
+                        onClick = { recoveryMode = false },
+                        label = { Text(stringResource(R.string.export_mode_standard)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GhostColors.GreenDark,
+                            selectedLabelColor = GhostColors.Green,
+                        ),
+                    )
+                    FilterChip(
+                        selected = recoveryMode,
+                        onClick = { recoveryMode = true },
+                        label = { Text(stringResource(R.string.export_mode_recovery)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GhostColors.GreenDark,
+                            selectedLabelColor = GhostColors.Green,
+                        ),
+                    )
+                }
+                if (!recoveryMode) {
+                    Text(stringResource(R.string.export_body), color = GhostColors.Muted, style = MaterialTheme.typography.bodySmall)
+                    SecretField(passphrase, { passphrase = it }, stringResource(R.string.backup_passphrase), Modifier.testTag("export_passphrase"), imeAction = ImeAction.Next)
+                    SecretField(confirm, { confirm = it }, stringResource(R.string.backup_passphrase_confirm), Modifier.testTag("export_confirm"), imeAction = ImeAction.Done)
+                } else {
+                    Text(stringResource(R.string.export_recovery_body), color = GhostColors.Muted, style = MaterialTheme.typography.bodySmall)
+                    SwitchRow(R.string.auto_backup_include_pinned, includePinned, "export_include_pinned") { includePinned = it }
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(passphrase) },
-                enabled = KeyHierarchy.isAcceptablePassword(passphrase) && passphrase == confirm,
+                onClick = {
+                    if (recoveryMode) onConfirm(ExportRequest.Recovery(includePinned))
+                    else onConfirm(ExportRequest.Standard(passphrase))
+                },
+                enabled = recoveryMode || (KeyHierarchy.isAcceptablePassword(passphrase) && passphrase == confirm),
                 modifier = Modifier.testTag("export_submit"),
             ) {
                 Text(stringResource(R.string.export_choose_file))
@@ -564,21 +902,37 @@ private fun ExportDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
 }
 
 @Composable
-private fun ImportDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+private fun ImportDialog(
+    onDismiss: () -> Unit,
+    onScanRecoveryQr: (((String) -> Unit) -> Unit)?,
+    onConfirm: (String) -> Unit,
+) {
     var passphrase by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = GhostColors.CardElevated,
         title = { Text(stringResource(R.string.import_backup)) },
         text = {
-            SecretField(
-                passphrase,
-                { passphrase = it },
-                stringResource(R.string.backup_passphrase),
-                Modifier.testTag("import_passphrase"),
-                imeAction = ImeAction.Done,
-                onImeAction = { if (passphrase.isNotEmpty()) onConfirm(passphrase) },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecretField(
+                    passphrase,
+                    { passphrase = it },
+                    stringResource(R.string.import_passphrase_hint),
+                    Modifier.testTag("import_passphrase"),
+                    imeAction = ImeAction.Done,
+                    onImeAction = { if (passphrase.isNotEmpty()) onConfirm(passphrase) },
+                )
+                if (onScanRecoveryQr != null) {
+                    GhostOutlinedButton(
+                        onClick = { onScanRecoveryQr { scanned -> passphrase = scanned } },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(GhostIcons.QrCode, contentDescription = null, tint = GhostColors.Green, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.scan_qr_button))
+                    }
+                }
+            }
         },
         confirmButton = {
             TextButton(

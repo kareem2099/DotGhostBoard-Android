@@ -2,6 +2,8 @@ package dev.dotsuite.ghostboard.feature.keyboard
 
 import dev.dotsuite.ghostboard.core.clipboard.CapturePolicy
 import dev.dotsuite.ghostboard.core.clipboard.FieldInfo
+import dev.dotsuite.ghostboard.core.crypto.Otp
+import dev.dotsuite.ghostboard.core.crypto.OtpException
 import dev.dotsuite.ghostboard.core.crypto.VaultRecord
 import kotlin.math.truncate
 
@@ -59,6 +61,31 @@ object KeyboardSecurity {
      */
     fun requiresNonPasswordConfirmation(field: FieldInfo): Boolean = !field.isPassword
 
+    private val CODE_HINT = Regex("""(?i)(?:\bcode\b|otp|2fa|mfa|two[- ]?factor|verification|authenticat|token|رمز|كود)""")
+
+    /** Whether a focused field probably wants a sign-in code, so 2FA accounts are listed first. */
+    fun looksLikeCodeField(hint: String?, fieldName: String?, numeric: Boolean): Boolean =
+        numeric || listOfNotNull(hint, fieldName).any { CODE_HINT.containsMatchIn(it) }
+
+    /**
+     * What the keyboard types for [record]: the current code for a time-based 2FA account, never
+     * its `otpauth://` link. Null when there is nothing safe to type: a broken link, or a
+     * counter-based account, whose counter only the app advances.
+     */
+    fun textToType(record: VaultRecord, nowSeconds: Double): String? {
+        if (record.category != Otp.VAULT_CATEGORY) return record.secret
+        return try {
+            val account = Otp.parseOtpauth(record.secret)
+            if (account.kind != "totp") null else Otp.codeFor(account, nowSeconds)
+        } catch (_: OtpException) {
+            null
+        }
+    }
+
+    /** A 2FA code lives 30 seconds, so it is typed without the extra tap other secrets need. */
+    fun needsConfirmBeforeTyping(record: VaultRecord, field: FieldInfo): Boolean =
+        record.category != Otp.VAULT_CATEGORY && requiresNonPasswordConfirmation(field)
+
     /** Whether a Vault record matches the currently focused app by title or package name. */
     fun matchesFocusedApp(record: VaultRecord, appTitle: String?, packageName: String?): Boolean {
         val hay = record.title.lowercase()
@@ -76,12 +103,15 @@ object KeyboardSecurity {
         appTitle: String?,
         packageName: String?,
         maxResults: Int,
+        codeField: Boolean = false,
     ): List<Pair<VaultRecord, Boolean>> {
         val trimmed = query.trim()
+        val usable = records.filter { it.category != Otp.VAULT_CATEGORY || textToType(it, 0.0) != null }
+        val ordered = if (codeField) usable.sortedBy { it.category != Otp.VAULT_CATEGORY } else usable
         val filtered = if (trimmed.isEmpty()) {
-            records
+            ordered
         } else {
-            records.filter {
+            ordered.filter {
                 it.title.contains(trimmed, ignoreCase = true) ||
                     it.category.contains(trimmed, ignoreCase = true)
             }

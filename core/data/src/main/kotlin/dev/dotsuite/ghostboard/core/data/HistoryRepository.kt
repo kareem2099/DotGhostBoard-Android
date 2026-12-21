@@ -1,6 +1,7 @@
 package dev.dotsuite.ghostboard.core.data
 
 import dev.dotsuite.ghostboard.core.clipboard.AutoTagger
+import dev.dotsuite.ghostboard.core.crypto.VaultBackupClip
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,6 +78,49 @@ class HistoryRepository internal constructor(
         dao.deleteUnpinned()
         _items.value = _items.value.filter { it.pinned }
         vacuum()
+    }
+
+    fun exportPinnedClips(): List<VaultBackupClip> =
+        _items.value.filter { it.pinned }.map { VaultBackupClip(text = it.text, pinned = true) }
+
+    /** Imports pinned clips from a v3 backup, skipping exact duplicates. */
+    suspend fun importPinnedClips(clips: List<VaultBackupClip>): Int {
+        var addedCount = 0
+        val ok = guarded {
+            val existingByText = _items.value.associateBy { it.text }.toMutableMap()
+            val now = clock()
+            val toInsert = mutableListOf<ClipItem>()
+            for (clip in clips) {
+                val text = clip.text
+                if (text.isBlank()) continue
+                val existing = existingByText[text]
+                if (existing != null) {
+                    if (!existing.pinned) {
+                        val updated = existing.copy(pinned = true)
+                        dao.upsert(updated.toRow())
+                        existingByText[text] = updated
+                        addedCount++
+                    }
+                } else {
+                    val created = ClipItem(
+                        id = UUID.randomUUID().toString(),
+                        text = text,
+                        tags = AutoTagger.detect(text) - "#secret",
+                        pinned = true,
+                        createdAtMs = now,
+                        updatedAtMs = now,
+                    )
+                    dao.upsert(created.toRow())
+                    existingByText[text] = created
+                    toInsert += created
+                    addedCount++
+                }
+            }
+            if (addedCount > 0) {
+                _items.value = existingByText.values.toList().sortedForDisplay()
+            }
+        }
+        return if (ok) addedCount else 0
     }
 
     internal fun close() {

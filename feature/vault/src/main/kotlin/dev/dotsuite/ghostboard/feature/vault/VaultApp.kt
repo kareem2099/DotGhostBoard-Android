@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.dotsuite.ghostboard.core.crypto.GuardianShard
+import dev.dotsuite.ghostboard.core.crypto.Otp
 import dev.dotsuite.ghostboard.core.data.GhostHost
 import dev.dotsuite.ghostboard.core.data.HistoryRepository
 import dev.dotsuite.ghostboard.core.data.VaultRepository
@@ -39,7 +41,7 @@ import dev.dotsuite.ghostboard.feature.lock.BiometricAuthenticator
 import dev.dotsuite.ghostboard.feature.lock.RecoveryKitScreen
 import kotlinx.coroutines.launch
 
-private enum class Tab { HISTORY, VAULT }
+private enum class Tab { HISTORY, VAULT, OTP }
 
 private sealed interface Route {
     data object Main : Route
@@ -51,6 +53,7 @@ private sealed interface Route {
     data object Settings : Route
     data object ChangePassword : Route
     data object NewRecoveryKit : Route
+    data object SendToComputer : Route
 }
 
 /** Route state only holds IDs, and all of it is discarded when the app locks. */
@@ -63,6 +66,10 @@ fun VaultApp(
     versionName: String,
     reviewTokens: Boolean = false,
     onReminders: () -> Unit = {},
+    onScanRecoveryQr: (((String) -> Unit) -> Unit)? = null,
+    onSaveEmergencyPdf: ((groups: List<String>, qrPayload: String) -> Unit)? = null,
+    onSaveGuardianShardsPdf: ((shards: List<GuardianShard>) -> Unit)? = null,
+    onScanOtp: (((List<String>) -> Unit) -> Unit)? = null,
 ) {
     val lockManager = host.lockManager
     val context = LocalContext.current
@@ -132,9 +139,17 @@ fun VaultApp(
                     selected = tab == Tab.VAULT,
                     icon = GhostIcons.Vault,
                     label = stringResource(R.string.tab_vault),
-                    count = records.size,
+                    count = records.count { it.category != Otp.VAULT_CATEGORY },
                     onClick = { tab = Tab.VAULT },
                     modifier = Modifier.testTag("tab_vault"),
+                )
+                GhostSegmentTab(
+                    selected = tab == Tab.OTP,
+                    icon = GhostIcons.Shield,
+                    label = stringResource(R.string.tab_2fa),
+                    count = records.count { it.category == Otp.VAULT_CATEGORY },
+                    onClick = { tab = Tab.OTP },
+                    modifier = Modifier.testTag("tab_2fa"),
                 )
             }
             when (tab) {
@@ -148,6 +163,14 @@ fun VaultApp(
                     repository = repository,
                     onOpen = { route = Route.Detail(it) },
                     onAdd = { route = Route.Edit(null) },
+                )
+                Tab.OTP -> OtpListScreen(
+                    repository = repository,
+                    lockManager = lockManager,
+                    clipboard = clipboard,
+                    onScan = onScanOtp,
+                    onSendToComputer = { route = Route.SendToComputer },
+                    onOpenPassword = { route = Route.Detail(it) },
                 )
             }
         }
@@ -182,12 +205,15 @@ fun VaultApp(
             host = host,
             lockManager = lockManager,
             repository = repository,
+            history = history,
             authenticator = authenticator,
             versionName = versionName,
             onChangePassword = { route = Route.ChangePassword },
             onNewRecoveryKit = { route = Route.NewRecoveryKit },
+            onScanRecoveryQr = onScanRecoveryQr,
             onClose = { route = Route.Main },
         )
+        Route.SendToComputer -> SendToComputerScreen(repository = repository, onClose = { route = Route.Main })
         Route.ChangePassword -> ChangePasswordScreen(
             lockManager = lockManager,
             onDone = { route = Route.Settings },
@@ -196,6 +222,8 @@ fun VaultApp(
             lockManager = lockManager,
             onCancel = { route = Route.Settings },
             onConfirmed = { route = Route.Settings },
+            onSaveEmergencyPdf = onSaveEmergencyPdf,
+            onSaveGuardianShardsPdf = onSaveGuardianShardsPdf,
         )
     }
 }

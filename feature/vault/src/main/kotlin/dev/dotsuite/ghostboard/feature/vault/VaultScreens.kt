@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.dotsuite.ghostboard.core.crypto.Otp
 import dev.dotsuite.ghostboard.core.crypto.PasswordTools
 import dev.dotsuite.ghostboard.core.crypto.VaultExpiry
 import dev.dotsuite.ghostboard.core.crypto.VaultRecord
@@ -142,7 +143,9 @@ internal fun VaultListScreen(
     modifier: Modifier = Modifier,
     initialFilter: String? = null,
 ) {
-    val records by repository.records.collectAsState()
+    val allRecords by repository.records.collectAsState()
+    // 2FA accounts have their own tab, where they show live codes instead of their links.
+    val records = remember(allRecords) { allRecords.filter { it.category != Otp.VAULT_CATEGORY } }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf<String?>(initialFilter) }
     val categories = remember(records) { records.map { it.category }.distinct().sorted() }

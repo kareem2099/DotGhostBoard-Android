@@ -25,6 +25,7 @@ dependencies {
     testImplementation(libs.junit)
     implementation(project(":feature:lock"))
     implementation(project(":feature:history"))
+    implementation(libs.zxing.core)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material.icons)

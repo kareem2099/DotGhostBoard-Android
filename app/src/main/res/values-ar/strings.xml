@@ -33,4 +33,15 @@
     <string name="reminders_back">رجوع</string>
     <string name="close_scanner">إغلاق الماسح</string>
     <string name="cancel_reminder">إلغاء التذكير</string>
+    <string name="point_at_recovery_qr">وجّه الكاميرا لرمز QR في ورقة الاسترداد الطارئة.</string>
+    <string name="wrong_recovery_qr">هذا الرمز ليس مفتاح استرداد DotGhostBoard.</string>
+    <string name="emergency_pdf_saved">تم حفظ ورقة الاسترداد الطارئة (PDF).</string>
+    <string name="emergency_pdf_failed">تعذّر حفظ ورقة الاسترداد الطارئة (PDF).</string>
+    <string name="shards_pdf_saved">تم حفظ ملف Guardian Shards (3 صفحات — احفظ كل صفحة في مكان منفصل).</string>
+    <string name="otp_scanner_title">امسح رمز QR لـ 2FA</string>
+    <string name="otp_scanner_hint">وجّه الكاميرا إلى رمز QR. للرموز التي يعرضها DotGhostBoard على الكمبيوتر، ثبّت الهاتف حتى تُقرأ كل الأجزاء.</string>
+    <string name="otp_scanner_parts">قُرئ %1$d من %2$d أجزاء</string>
+    <string name="otp_scanner_done">تم</string>
+    <string name="otp_scanner_wrong">هذا ليس رمز QR لـ 2FA.</string>
+    <string name="camera_unavailable_otp">الكاميرا غير متاحة. حاول مرة أخرى، أو استخدم «إدخال المفتاح».</string>
 </resources>

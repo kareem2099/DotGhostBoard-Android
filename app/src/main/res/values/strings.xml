@@ -34,4 +34,15 @@
     <string name="reminders_back">Back</string>
     <string name="close_scanner">Close scanner</string>
     <string name="cancel_reminder">Cancel reminder</string>
+    <string name="point_at_recovery_qr">Point at your DotGhostBoard Emergency Recovery QR code.</string>
+    <string name="wrong_recovery_qr">This isn\'t a DotGhostBoard Recovery Kit QR code.</string>
+    <string name="emergency_pdf_saved">Emergency Recovery Sheet PDF saved.</string>
+    <string name="emergency_pdf_failed">Could not save the Emergency Recovery Sheet PDF.</string>
+    <string name="shards_pdf_saved">2-of-3 Guardian Shards PDF saved (3 pages — store each page separately).</string>
+    <string name="otp_scanner_title">Scan a 2FA QR code</string>
+    <string name="otp_scanner_hint">Point the camera at the QR code. For codes shown by DotGhostBoard on a computer, keep it steady until every part is read.</string>
+    <string name="otp_scanner_parts">Read %1$d of %2$d parts</string>
+    <string name="otp_scanner_done">Done</string>
+    <string name="otp_scanner_wrong">This isn\'t a 2FA QR code.</string>
+    <string name="camera_unavailable_otp">Camera unavailable. Try again, or use Enter key instead.</string>
 </resources>

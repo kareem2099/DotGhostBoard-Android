@@ -85,12 +85,18 @@ class RecoveryKey private constructor(private val secret: ByteArray) {
     /** The value shown to the user, such as `3F7K-...`. */
     fun display(): String = encode(secret + checksum(secret)).chunked(GROUP_SIZE).joinToString("-")
 
+    /** Payload encoded inside the Emergency Recovery Sheet QR code. */
+    fun qrPayload(): String = "$QR_PREFIX${display()}"
+
     fun kek(): ByteArray = Hkdf.sha256(secret, KEK_INFO.toByteArray(Charsets.US_ASCII))
+
+    internal fun rawSecretCopy(): ByteArray = secret.copyOf()
 
     fun clear() = secret.fill(0)
 
     companion object {
-        private const val SECRET_SIZE = 20
+        const val QR_PREFIX = "DGBK1:"
+        internal const val SECRET_SIZE = 20
         private const val CHECKSUM_SIZE = 2
         private const val GROUP_SIZE = 4
         private const val ENCODED_LENGTH = 36
@@ -98,6 +104,22 @@ class RecoveryKey private constructor(private val secret: ByteArray) {
         private const val KEK_INFO = "dotghostboard:android:recovery-kek:v1"
 
         fun generate() = RecoveryKey(randomBytes(SECRET_SIZE))
+
+        internal fun fromRawSecret(raw: ByteArray): RecoveryKey {
+            require(raw.size == SECRET_SIZE) { "Recovery secret must be $SECRET_SIZE bytes." }
+            return RecoveryKey(raw.copyOf())
+        }
+
+        /** Parses either a scanned `DGBK1:...` QR payload or a manually typed key. */
+        fun parseQrOrText(input: String): RecoveryKey? {
+            val trimmed = input.trim()
+            val stripped = if (trimmed.startsWith(QR_PREFIX, ignoreCase = true)) {
+                trimmed.substring(QR_PREFIX.length)
+            } else {
+                trimmed
+            }
+            return parse(stripped)
+        }
 
         /** @return the key, or null if the input has a typo. */
         fun parse(input: String): RecoveryKey? {

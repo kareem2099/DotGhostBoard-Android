@@ -4,6 +4,7 @@ import dev.dotsuite.ghostboard.core.clipboard.FieldInfo
 import dev.dotsuite.ghostboard.core.crypto.VaultRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -120,6 +121,41 @@ class KeyboardSecurityTest {
         assertEquals(2 to 4f, KeyboardSecurity.cursorSteps(32f, 14f))
         assertEquals(-2 to -3f, KeyboardSecurity.cursorSteps(-31f, 14f))
         assertEquals(0 to 5f, KeyboardSecurity.cursorSteps(5f, 0f))
+    }
+
+    private val githubLink = "otpauth://totp/GitHub:kareem2099?secret=GEZDGNBVGE&issuer=GitHub"
+
+    @Test
+    fun twoFactorRecordsTypeTheCurrentCodeNeverTheLink() {
+        val otp = record("g", "GitHub (kareem2099)", "2fa").copy(secret = githubLink)
+        val code = KeyboardSecurity.textToType(otp, 1_700_000_000.0)!!
+        assertTrue(code.matches(Regex("[0-9]{6}")))
+        assertFalse(code.contains("otpauth"))
+        assertEquals("secret-p", KeyboardSecurity.textToType(record("p", "GitHub", "password"), 1_700_000_000.0))
+        assertNull(KeyboardSecurity.textToType(otp.copy(secret = "not a link"), 0.0))
+        val counter = otp.copy(secret = "otpauth://hotp/Bank?secret=GEZDGNBVGE&counter=3")
+        assertNull(KeyboardSecurity.textToType(counter, 0.0))
+    }
+
+    @Test
+    fun twoFactorCodesSkipTheExtraTapAndLeadInCodeFields() {
+        val otp = record("g", "GitHub (kareem2099)", "2fa").copy(secret = githubLink)
+        val pw = record("p", "GitHub", "password")
+        val broken = record("b", "Broken", "2fa")
+        assertFalse(KeyboardSecurity.needsConfirmBeforeTyping(otp, plainField))
+        assertTrue(KeyboardSecurity.needsConfirmBeforeTyping(pw, plainField))
+
+        val normal = KeyboardSecurity.rankVaultRecords(listOf(pw, otp, broken), "", null, null, 10)
+        assertEquals(listOf("p", "g"), normal.map { it.first.id })
+        val code = KeyboardSecurity.rankVaultRecords(listOf(pw, otp, broken), "", null, null, 10, codeField = true)
+        assertEquals(listOf("g", "p"), code.map { it.first.id })
+
+        assertTrue(KeyboardSecurity.looksLikeCodeField("Enter the 6-digit code", null, numeric = false))
+        assertTrue(KeyboardSecurity.looksLikeCodeField(null, "otp_input", numeric = false))
+        assertTrue(KeyboardSecurity.looksLikeCodeField("أدخل الرمز", null, numeric = false))
+        assertTrue(KeyboardSecurity.looksLikeCodeField(null, null, numeric = true))
+        assertFalse(KeyboardSecurity.looksLikeCodeField("Search messages", "search", numeric = false))
+        assertFalse(KeyboardSecurity.looksLikeCodeField("Postcode", null, numeric = false))
     }
 
     private fun record(id: String, title: String, category: String) = VaultRecord(

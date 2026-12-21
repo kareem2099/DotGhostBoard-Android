@@ -10,18 +10,24 @@ import android.os.Looper
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
+import dev.dotsuite.ghostboard.core.data.AutoBackupManager
 import dev.dotsuite.ghostboard.core.data.CaptureCenter
 import dev.dotsuite.ghostboard.core.data.GhostHost
 import dev.dotsuite.ghostboard.core.data.GhostSettings
 import dev.dotsuite.ghostboard.core.data.LockManager
+import dev.dotsuite.ghostboard.core.data.SecurityAuditLog
 import kotlinx.coroutines.MainScope
 
 class GhostApplication : Application(), GhostHost {
     override lateinit var settings: GhostSettings
         private set
+    override lateinit var auditLog: SecurityAuditLog
+        private set
     override lateinit var lockManager: LockManager
         private set
     override lateinit var capture: CaptureCenter
+        private set
+    override lateinit var autoBackup: AutoBackupManager
         private set
 
     /** Tests turn this off, so they never read what's on the phone's real clipboard. */
@@ -34,13 +40,20 @@ class GhostApplication : Application(), GhostHost {
     override fun onCreate() {
         super.onCreate()
         settings = GhostSettings(this)
+        auditLog = SecurityAuditLog(this)
         TokenReminders.check(this)
-        lockManager = LockManager(this, onExpiry = { dates, replace ->
-            TokenReminders.updateLocal(this, dates, replace)
-        }, retention = { settings.retentionCount })
+        lockManager = LockManager(
+            context = this,
+            onExpiry = { dates, replace -> TokenReminders.updateLocal(this, dates, replace) },
+            retention = { settings.retentionCount },
+            autoWipeEnabled = { settings.autoWipeEnabled },
+            auditLog = auditLog,
+        )
         capture = CaptureCenter(lockManager, settings) {
             Toast.makeText(this, R.string.capture_failed, Toast.LENGTH_LONG).show()
         }
+        autoBackup = AutoBackupManager(this, lockManager, settings, auditLog)
+        autoBackup.startObserving()
         OfferNotifier(this, capture).start(MainScope())
         ContextCompat.registerReceiver(
             this,

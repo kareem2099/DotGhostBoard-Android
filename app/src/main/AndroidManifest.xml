@@ -57,6 +57,8 @@
 
         <activity android:name="com.journeyapps.barcodescanner.CaptureActivity" tools:node="remove" />
         <activity android:name=".ReminderScannerActivity" android:exported="false" />
+        <activity android:name=".RecoveryScannerActivity" android:exported="false" />
+        <activity android:name=".OtpScannerActivity" android:exported="false" />
         <activity android:name=".ReminderActivity" android:exported="false" />
         <receiver android:name=".ReminderReceiver" android:exported="false">
             <intent-filter>
