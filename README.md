@@ -1,6 +1,6 @@
 # 👻 DotGhostBoard for Android
 
-> Encrypted clipboard history, Vault, and privacy keyboard for Android. Part of the [**DotSuite**](https://dotsuite.dev/en) toolkit, and the companion to [DotGhostBoard for Linux](https://dotsuite.dev/en/product/dotghostboard). **[Product page](https://dotsuite.dev/en/product/dotghostboard-android)**
+> **Clipboard, Vault & 2FA** for Android, with a privacy keyboard. Encrypted and offline. Part of the [**DotSuite**](https://dotsuite.dev/en) toolkit, and the companion to [DotGhostBoard for Linux](https://dotsuite.dev/en/product/dotghostboard). **[Product page](https://dotsuite.dev/en/product/dotghostboard-android)**
 
 [![Ecosystem - DotSuite](https://img.shields.io/badge/Ecosystem-DotSuite-00b4d8?style=flat-square&labelColor=333333)](https://dotsuite.dev/en)
 ![Version](https://img.shields.io/badge/version-1.0.0--beta02-238636?style=flat-square&labelColor=0f0f0f)
