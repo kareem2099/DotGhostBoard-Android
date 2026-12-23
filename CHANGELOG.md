@@ -9,6 +9,22 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Saved images, like Gboard's clipboard.** Turn on "Save copied images" in Settings, and
+  images you copy are kept for the keyboard's 🖼 Images panel. Tap one to insert it into the
+  app you're typing in, or, where the app doesn't take images, to copy it for pasting. Hold
+  one to pin or delete it. You can also add images from the photo picker, which needs no
+  access to your photo library.
+  - Each image and its thumbnail are sealed to the capture key, like text copied while
+    locked: an image can be saved while the app is locked, but opened only once unlocked.
+  - The newest 50 images are kept (150 MB at most), plus any you pin. Images over 10 MB,
+    copies an app marks as sensitive, and images from password and private fields are
+    never kept. Repeats of the same image are kept once.
+  - An inserted image is decrypted to a temporary file that only the receiving app may
+    read, and removed after 10 minutes.
+  - Saved images stay on the phone and aren't part of backups. Screenshots skip the panel.
+
 ## [1.0.0-beta04]
 
 More languages, and a keyboard that stays out of your way.

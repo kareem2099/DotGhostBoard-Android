@@ -43,6 +43,11 @@ class GhostSettings(context: Context) {
     private fun ordered(codes: Collection<String>) =
         KEYBOARD_LANGUAGES.filter { it in codes }.ifEmpty { DEFAULT_KEYBOARD_LANGUAGES }
 
+    /** Whether the keyboard keeps images you copy. Off until you turn it on. */
+    var saveImages: Boolean
+        get() = preferences.getBoolean("save_images", false)
+        set(value) = preferences.edit().putBoolean("save_images", value).apply()
+
     var retentionCount: Int
         get() = preferences.getInt("retention_count", DEFAULT_RETENTION)
         set(value) = preferences.edit().putInt("retention_count", value).apply()

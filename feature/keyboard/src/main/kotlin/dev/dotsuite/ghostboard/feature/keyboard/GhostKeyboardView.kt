@@ -3,6 +3,7 @@ package dev.dotsuite.ghostboard.feature.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -20,7 +21,9 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
@@ -38,12 +41,16 @@ sealed interface StripState {
         val clips: List<StripClip>,
         val canSavePassword: Boolean,
         val canGeneratePassword: Boolean = false,
+        val canShowImages: Boolean = false,
     ) : StripState
 
     data object Hidden : StripState
 }
 
 data class StripClip(val id: String, val text: String)
+
+/** A saved image in the images panel. [thumbnail] is null until it has been decoded. */
+data class PanelImage(val id: String, val thumbnail: Bitmap?, val pinned: Boolean)
 
 data class VaultEntry(
     val id: String,
@@ -72,6 +79,11 @@ interface KeyboardActions {
     fun onCursorMove(delta: Int) {}
     fun onDeleteWord() {}
     fun onSpecialKey(keyCode: Int) {}
+    fun onImages() {}
+    fun onImagesClose() {}
+    fun onImage(id: String) {}
+    fun onImagePinned(id: String, pinned: Boolean) {}
+    fun onImageDelete(id: String) {}
 }
 
 /**
@@ -103,6 +115,32 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         visibility = GONE
         filterTouchesWhenObscured = true
         addView(vaultList)
+    }
+    private val imagesGrid = LinearLayout(context).apply {
+        orientation = VERTICAL
+        filterTouchesWhenObscured = true
+    }
+    private val imagesTitle = TextView(context)
+    private val imagesPanel = LinearLayout(context).apply {
+        orientation = VERTICAL
+        visibility = GONE
+        filterTouchesWhenObscured = true
+        addView(
+            LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                filterTouchesWhenObscured = true
+                addView(imagesTitle, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            },
+            LayoutParams(LayoutParams.MATCH_PARENT, dp(ROW_HEIGHT_DP)),
+        )
+        addView(
+            ScrollView(context).apply {
+                filterTouchesWhenObscured = true
+                addView(imagesGrid)
+            },
+            LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f),
+        )
     }
     private val keys = KeyGrid().apply {
         orientation = VERTICAL
@@ -160,6 +198,13 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, dp(STRIP_HEIGHT_DP)))
         addView(vaultPanel, LayoutParams(LayoutParams.MATCH_PARENT, dp(VAULT_HEIGHT_DP)))
         addView(keys, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(imagesPanel, LayoutParams(LayoutParams.MATCH_PARENT, dp(IMAGES_HEIGHT_DP)))
+        (imagesTitle.parent as LinearLayout).addView(chip(R.string.images_close, "images_close", onClick = actions::onImagesClose))
+        imagesTitle.apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(COLOR_META)
+            setPadding(dp(8), 0, dp(8), 0)
+        }
         showPage(KeyboardPage.ENGLISH)
     }
 
@@ -240,6 +285,9 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
                     stripRow.addView(chip(R.string.strip_locked, "unlock", onClick = actions::onUnlock))
                 } else {
                     stripRow.addView(chip(R.string.strip_vault, "vault", accent = true, onClick = actions::onVault))
+                    if (state.canShowImages) {
+                        stripRow.addView(chip(R.string.strip_images, "images", onClick = actions::onImages))
+                    }
                     state.clips.forEach { clip ->
                         stripRow.addView(textChip(clip.text, "clip", mono = true) { actions.onClip(clip.id) })
                     }
@@ -294,6 +342,125 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
     fun hideVault() {
         vaultPanel.visibility = GONE
         strip.visibility = VISIBLE
+    }
+
+    val imagesShown: Boolean get() = imagesPanel.visibility == VISIBLE
+
+    /**
+     * Shows saved images in place of the keys, newest first and pinned ones before them. A tap
+     * inserts an image, and holding one offers to pin or delete it.
+     */
+    fun showImages(images: List<PanelImage>, savingOn: Boolean) {
+        hidePopups()
+        touches.cancelAll()
+        // Takes the keys' place at the same height, so the keyboard doesn't jump.
+        if (keys.height > 0) imagesPanel.layoutParams = imagesPanel.layoutParams.apply { height = keys.height }
+        keys.visibility = GONE
+        imagesPanel.visibility = VISIBLE
+        imagesTitle.text = context.getString(R.string.images_title, images.size)
+        imagesGrid.removeAllViews()
+        if (images.isEmpty()) {
+            imagesGrid.addView(
+                TextView(context).apply {
+                    text = context.getString(if (savingOn) R.string.images_empty else R.string.images_off)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    setTextColor(COLOR_META)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(16), dp(24), dp(16), dp(24))
+                },
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+            )
+            return
+        }
+        images.chunked(IMAGES_PER_ROW).forEach { row ->
+            val rowView = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                filterTouchesWhenObscured = true
+            }
+            row.forEach { image -> rowView.addView(imageCell(image), cellParams()) }
+            repeat(IMAGES_PER_ROW - row.size) { rowView.addView(View(context), cellParams()) }
+            imagesGrid.addView(rowView)
+        }
+    }
+
+    fun hideImages() {
+        if (!imagesShown) return
+        hidePopups()
+        imagesPanel.visibility = GONE
+        keys.visibility = VISIBLE
+        imagesGrid.removeAllViews()
+    }
+
+    private fun cellParams() = LayoutParams(0, dp(IMAGE_CELL_HEIGHT_DP), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+
+    private fun imageCell(image: PanelImage): View = FrameLayout(context).apply {
+        tag = "image_${image.id}"
+        filterTouchesWhenObscured = true
+        contentDescription = context.getString(R.string.image_description)
+        background = keyBackground(COLOR_CARD, radius = 8, stroke = if (image.pinned) COLOR_GREEN_BORDER else COLOR_CARD_BORDER)
+        clipToOutline = true
+        val inset = dp(1)
+        addView(
+            ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                image.thumbnail?.let(::setImageBitmap)
+            },
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
+                setMargins(inset, inset, inset, inset)
+            },
+        )
+        if (image.pinned) {
+            addView(
+                TextView(context).apply {
+                    text = "📌"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    setPadding(dp(3), dp(1), dp(3), dp(1))
+                },
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END),
+            )
+        }
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            actions.onImage(image.id)
+        }
+        setOnLongClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            showImageMenu(it, image)
+            true
+        }
+    }
+
+    private fun showImageMenu(anchor: View, image: PanelImage) {
+        hidePopups()
+        val container = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            filterTouchesWhenObscured = true
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = GradientDrawable().apply {
+                setColor(COLOR_POPUP_BG)
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), COLOR_GREEN_BORDER)
+            }
+        }
+        container.addView(
+            chip(if (image.pinned) R.string.image_unpin else R.string.image_pin, "image_pin", accent = true) {
+                hidePopups()
+                actions.onImagePinned(image.id, !image.pinned)
+            },
+        )
+        container.addView(
+            chip(R.string.image_delete, "image_delete") {
+                hidePopups()
+                actions.onImageDelete(image.id)
+            },
+        )
+        container.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        val popup = PopupWindow(container, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, false).apply {
+            isOutsideTouchable = true
+            elevation = dp(8).toFloat()
+        }
+        popup.showAsDropDown(anchor, (anchor.width - container.measuredWidth) / 2, -(anchor.height + container.measuredHeight + dp(4)))
+        altPopup = popup
     }
 
     private fun renderKeys(shuffleNumbers: Boolean = false, random: Random? = null) {
@@ -815,6 +982,9 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
 
     private companion object {
         const val KEY_HEIGHT_DP = 46
+        const val IMAGES_HEIGHT_DP = 4 * (KEY_HEIGHT_DP + 6)
+        const val IMAGES_PER_ROW = 4
+        const val IMAGE_CELL_HEIGHT_DP = 76
         const val STRIP_HEIGHT_DP = 42
         const val VAULT_HEIGHT_DP = 150
         const val ROW_HEIGHT_DP = 36

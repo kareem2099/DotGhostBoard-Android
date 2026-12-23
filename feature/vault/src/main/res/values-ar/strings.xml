@@ -127,6 +127,15 @@
     <string name="keyboard_choose">تبديل الكيبورد</string>
     <string name="keyboard_languages">لغات الكيبورد</string>
     <string name="keyboard_languages_note">يبدّل زر اللغة بين اللغات التي تختارها. إذا اخترت لغة واحدة يختفي الزر.</string>
+    <string name="save_images">حفظ الصور المنسوخة</string>
+    <string name="save_images_note">عند استخدام هذا الكيبورد تُحفظ الصور التي تنسخها في قسم 🖼 الصور في الكيبورد. تُشفّر مثل السجل، وتبقى على هذا الهاتف فقط، ولا تدخل في النسخ الاحتياطية. يُحتفظ بأحدث 50 صورة إضافةً إلى ما تثبّته. ولا تُحفظ أبدًا صور خانات كلمات المرور والخانات الخاصة، ولا ما يحدده تطبيق على أنه حساس.</string>
+    <string name="images_add">إضافة من الصور</string>
+    <string name="images_clear">حذف الكل (%1$d)</string>
+    <string name="images_added">أُضيفت %1$d.</string>
+    <string name="images_skipped">تُخطّيت %1$d: ليست صورة أو أكبر من 10 ميجابايت.</string>
+    <string name="images_clear_title">حذف كل الصور المحفوظة؟</string>
+    <string name="images_clear_body">ستُحذف كل الصور المحفوظة (%1$d) من هذا الهاتف، ومعها المثبّتة. لا يمكن التراجع عن ذلك.</string>
+    <string name="images_clear_confirm">حذف الكل</string>
     <string name="capture_enabled">التقاط النص المنسوخ</string>
     <string name="offer_passwords">عرض حفظ كلمات المرور</string>
     <string name="offer_passwords_note">يقرأ الكيبورد خانات كلمات المرور لهذا العرض فقط. يظهر العرض في الكيبورد، أو في إشعار بدون كلمة المرور إذا أُغلق الكيبورد. تبقى كلمة المرور في الذاكرة، وتُنسى إذا رفضت أو بعد 5 دقائق، ولا تُحفظ أبدًا إلا إذا ضغطت حفظ.</string>
@@ -139,7 +148,7 @@
     <string name="review_backup_codes">راجع الأكواد المكتشفة (%1$d) واكتب اسم الحساب قبل الحفظ.</string>
     <string name="backup_codes_read_error">تعذّرت قراءة الأكواد. اختر ملف TXT بترميز UTF-8 أو UTF-16 حجمه حتى 64 كيلوبايت، أو أدخل الأكواد يدويًا.</string>
     <string name="privacy_title">سياسة الخصوصية</string>
-    <string name="privacy_summary">يعالج DotGhostBoard Offline سجل الحافظة ومحتويات الخزنة وأكواد الاسترداد ورموز QR وتذكيرات الانتهاء على جهازك. يمكن للوحة المفاتيح الاختيارية قراءة حقول كلمات المرور المؤهلة عند تفعيل اقتراح الحفظ. تختار بنفسك كلمات المرور المحفوظة. تُشفّر سجلات الخزنة والحافظة. إصدار أوفلاين بلا صلاحية إنترنت أو تحليلات. تتحكم في النسخ الاحتياطية والملفات المصدّرة. مسح بيانات التطبيق يحذف السجلات المحلية والمفاتيح. احذف الملفات المصدّرة بشكل منفصل. للتواصل مع DotSuite استخدم support@dotsuite.dev.</string>
+    <string name="privacy_summary">يعالج DotGhostBoard Offline سجل الحافظة والصور المنسوخة التي تختار حفظها ومحتويات الخزنة وأكواد الاسترداد ورموز QR وتذكيرات الانتهاء على جهازك. يمكن للوحة المفاتيح الاختيارية قراءة حقول كلمات المرور المؤهلة عند تفعيل اقتراح الحفظ. تختار بنفسك كلمات المرور المحفوظة. تُشفّر سجلات الخزنة والحافظة والصور المحفوظة. إصدار أوفلاين بلا صلاحية إنترنت أو تحليلات. تتحكم في النسخ الاحتياطية والملفات المصدّرة. مسح بيانات التطبيق يحذف السجلات المحلية والمفاتيح. احذف الملفات المصدّرة بشكل منفصل. للتواصل مع DotSuite استخدم support@dotsuite.dev.</string>
     <string name="privacy_online">قراءة السياسة الكاملة</string>
     <string name="privacy_url">https://dotsuite.dev/ar/dotghostboard/privacy</string>
     <!-- 2FA authenticator -->

@@ -127,6 +127,15 @@
     <string name="keyboard_choose">Switch keyboard</string>
     <string name="keyboard_languages">Keyboard languages</string>
     <string name="keyboard_languages_note">The language key switches between the ones you choose. Pick one and the key goes away.</string>
+    <string name="save_images">Save copied images</string>
+    <string name="save_images_note">With this keyboard active, images you copy are kept for the keyboard\'s 🖼 Images panel. They\'re encrypted like your history, kept on this phone only, and not included in backups. The newest 50 are kept, plus any you pin. Images from password and private fields, and copies an app marks as sensitive, are never kept.</string>
+    <string name="images_add">Add from photos</string>
+    <string name="images_clear">Delete all (%1$d)</string>
+    <string name="images_added">%1$d added.</string>
+    <string name="images_skipped">%1$d skipped: not an image, or over 10 MB.</string>
+    <string name="images_clear_title">Delete all saved images?</string>
+    <string name="images_clear_body">All %1$d saved images will be deleted from this phone, pinned ones too. This can\'t be undone.</string>
+    <string name="images_clear_confirm">Delete all</string>
     <string name="capture_enabled">Capture copied text</string>
     <string name="offer_passwords">Offer to save passwords</string>
     <string name="offer_passwords_note">The keyboard reads password fields only to make this offer. The offer appears in the keyboard, or as a notification without the password if the keyboard has closed. The password stays in memory, is forgotten if you decline or after 5 minutes, and is never saved unless you tap Save.</string>
@@ -139,7 +148,7 @@
     <string name="review_backup_codes">Review the %1$d detected codes and name the account before saving.</string>
     <string name="backup_codes_read_error">Could not read backup codes. Choose a UTF-8 or UTF-16 TXT file up to 64 KiB, or enter the codes manually.</string>
     <string name="privacy_title">Privacy policy</string>
-    <string name="privacy_summary">DotGhostBoard Offline processes clipboard history, Vault entries, recovery codes, QR codes and expiry reminders on your device. The optional keyboard can read eligible password fields when you enable password offers. You choose which passwords to save. Vault and history records are encrypted. The offline app has no internet permission or analytics. You control local backups and exports. Clear app storage to remove local records and keys. Delete exported files separately. Contact DotSuite at support@dotsuite.dev.</string>
+    <string name="privacy_summary">DotGhostBoard Offline processes clipboard history, copied images you choose to save, Vault entries, recovery codes, QR codes and expiry reminders on your device. The optional keyboard can read eligible password fields when you enable password offers. You choose which passwords to save. Vault records, history and saved images are encrypted. The offline app has no internet permission or analytics. You control local backups and exports. Clear app storage to remove local records and keys. Delete exported files separately. Contact DotSuite at support@dotsuite.dev.</string>
     <string name="privacy_online">Read full policy</string>
     <string name="privacy_url">https://dotsuite.dev/en/dotghostboard/privacy</string>
     <!-- 2FA authenticator -->

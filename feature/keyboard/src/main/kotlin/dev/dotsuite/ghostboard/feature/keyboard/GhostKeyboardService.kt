@@ -1,8 +1,12 @@
 package dev.dotsuite.ghostboard.feature.keyboard
 
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.inputmethodservice.InputMethodService
 import android.os.PersistableBundle
 import android.text.InputType
@@ -12,14 +16,23 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import dev.dotsuite.ghostboard.core.clipboard.CapturePolicy
 import dev.dotsuite.ghostboard.core.clipboard.FieldInfo
+import dev.dotsuite.ghostboard.core.clipboard.ImageFormats
 import dev.dotsuite.ghostboard.core.crypto.PasswordTools
 import dev.dotsuite.ghostboard.core.crypto.VaultRecord
 import dev.dotsuite.ghostboard.core.data.ClipItem
 import dev.dotsuite.ghostboard.core.data.GhostHost
 import dev.dotsuite.ghostboard.core.data.LockState
 import dev.dotsuite.ghostboard.core.data.PendingOffer
+import dev.dotsuite.ghostboard.core.data.SavedImage
+import java.io.File
+import java.io.IOException
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +46,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The DotGhostBoard keyboard. It never logs keystrokes or learns words.
@@ -56,6 +70,15 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
     private var vaultQuery = ""
     private var pendingVaultConfirmId: String? = null
     private var savedNotice: Job? = null
+
+    private var imagesOpen = false
+    private var images: List<SavedImage> = emptyList()
+
+    /** Decoded thumbnails, by image id. Emptied when the app locks. */
+    private val thumbnails = HashMap<String, Bitmap>()
+
+    /** The copy last looked at for an image, so opening the keyboard doesn't read it again. */
+    private var lastImageClip: Long? = null
     private var showingSaved = false
 
     private var clips: List<ClipItem> = emptyList()
@@ -70,6 +93,25 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         super.onCreate()
         clipboard = getSystemService(ClipboardManager::class.java)
         clipboard.addPrimaryClipChangedListener(clipListener)
+        removeOldCopies()
+        scope.launch {
+            host.lockManager.images.flatMapLatest { it?.images ?: flowOf(emptyList()) }.collect { saved ->
+                images = saved
+                val ids = saved.map { it.id }.toSet()
+                thumbnails.keys.retainAll(ids)
+                // Thumbnails are small, but decoding dozens still belongs off the main thread.
+                val missing = saved.filter { it.id !in thumbnails }
+                if (missing.isNotEmpty()) {
+                    val decoded = withContext(Dispatchers.Default) {
+                        missing.mapNotNull { image ->
+                            BitmapFactory.decodeByteArray(image.thumbnail, 0, image.thumbnail.size)?.let { image.id to it }
+                        }
+                    }
+                    if (images === saved) thumbnails.putAll(decoded)
+                }
+                refresh()
+            }
+        }
         scope.launch {
             val lock = host.lockManager
             val items = lock.history.flatMapLatest { it?.items ?: flowOf(emptyList()) }
@@ -80,6 +122,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
                 clips = history
                 offer = pending
                 if (isLocked) {
+                    imagesOpen = false
                     vaultOpen = false
                     vaultQuery = ""
                     pendingVaultConfirmId = null
@@ -97,6 +140,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         host.capture.setKeyboardVisible(false)
         clearTransientSecrets()
         clips = emptyList()
+        thumbnails.clear()
         keyboardView?.hidePopups()
         scope.cancel()
         super.onDestroy()
@@ -128,6 +172,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         vaultOpen = false
         vaultQuery = ""
         pendingVaultConfirmId = null
+        imagesOpen = false
         keyboardView?.setStealthMode(KeyboardSecurity.shouldSuppressKeyFeedback(field))
         // The languages may have changed in the app's settings since the keyboard was last open.
         keyboardView?.setLanguages(languages())
@@ -143,6 +188,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onWindowHidden() {
+        imagesOpen = false
         vaultOpen = false
         vaultQuery = ""
         pendingVaultConfirmId = null
@@ -300,6 +346,90 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         refresh()
     }
 
+    override fun onImages() {
+        if (!canShowImages()) return
+        if (locked) return onUnlock()
+        imagesOpen = !imagesOpen
+        if (imagesOpen) {
+            vaultOpen = false
+            vaultQuery = ""
+        }
+        refresh()
+    }
+
+    override fun onImagesClose() {
+        imagesOpen = false
+        refresh()
+    }
+
+    override fun onImagePinned(id: String, pinned: Boolean) {
+        val gallery = host.lockManager.images.value ?: return
+        scope.launch { gallery.setPinned(id, pinned) }
+    }
+
+    override fun onImageDelete(id: String) {
+        val gallery = host.lockManager.images.value ?: return
+        scope.launch { gallery.delete(id) }
+    }
+
+    /**
+     * Inserts a saved image. It's decrypted into a temporary file in the cache, which only the
+     * app being typed in is allowed to read. If that field doesn't take images, the image is
+     * copied instead, to paste.
+     */
+    override fun onImage(id: String) {
+        if (!canShowImages() || locked) return
+        val gallery = host.lockManager.images.value ?: return
+        val image = images.firstOrNull { it.id == id } ?: return
+        val editor = currentInputEditorInfo ?: return
+        scope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                val bytes = gallery.open(id) ?: return@withContext null
+                shareableCopy(bytes, image.mimeType)
+            }
+            if (uri == null) {
+                Toast.makeText(this@GhostKeyboardService, R.string.image_failed, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val accepted = EditorInfoCompat.getContentMimeTypes(editor).any { ClipDescription.compareMimeTypes(image.mimeType, it) }
+            val connection = currentInputConnection
+            val committed = accepted && connection != null && InputConnectionCompat.commitContent(
+                connection,
+                editor,
+                InputContentInfoCompat(uri, ClipDescription(getString(R.string.image_description), arrayOf(image.mimeType)), null),
+                InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
+                null,
+            )
+            if (!committed) {
+                // The label tells the clipboard listener this copy is the keyboard's own.
+                clipboard.setPrimaryClip(android.content.ClipData.newUri(contentResolver, OWN_CLIP_LABEL, uri))
+                Toast.makeText(this@GhostKeyboardService, R.string.image_copied, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** Writes [bytes] to a fresh temporary file and returns its content URI. Old copies are removed first. */
+    private fun shareableCopy(bytes: ByteArray, mimeType: String): Uri? = try {
+        val directory = File(cacheDir, SHARED_IMAGES_DIRECTORY).apply { mkdirs() }
+        removeOldCopies(directory)
+        val file = File(directory, "${java.util.UUID.randomUUID()}.${ImageFormats.extension(mimeType)}")
+        file.writeBytes(bytes)
+        FileProvider.getUriForFile(this, "$packageName.images", file)
+    } catch (_: IOException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    /** The app an image went to has usually read it within seconds, so copies don't linger. */
+    private fun removeOldCopies(directory: File = File(cacheDir, SHARED_IMAGES_DIRECTORY)) {
+        val cutoff = System.currentTimeMillis() - SHARED_IMAGE_LIFETIME_MS
+        directory.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+    }
+
+    /** Images stay out of password and private fields, and out of this app's own fields. */
+    private fun canShowImages(): Boolean = !field.isPassword && !CapturePolicy.isPrivateField(field) && !field.isOwnApp
+
     override fun onUnlock() {
         keyboardView?.hidePopups()
         val intent = Intent(ACTION_UNLOCK).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -391,8 +521,49 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         val clip = clipboard.primaryClip ?: return
         val description = clip.description
         if (description.label == OWN_CLIP_LABEL) return
-        val text = clip.getItemAt(0)?.text?.toString() ?: return
+        val item = clip.getItemAt(0) ?: return
+        val uri = item.uri
+        if (uri != null && description.hasMimeType("image/*")) {
+            saveCopiedImage(uri, description)
+            return
+        }
+        val text = item.text?.toString() ?: return
         host.capture.clipSeen(text, description.extras.isSensitive(), appTitle(), isNewCopy)
+    }
+
+    /**
+     * Keeps an image someone copied, if they turned that on. Android lets the keyboard read the
+     * copied image itself, but only while handling this copy, so it's read now, off the main thread.
+     */
+    private fun saveCopiedImage(uri: Uri, description: ClipDescription) {
+        if (!host.settings.saveImages || description.extras.isSensitive()) return
+        val copiedAt = description.timestamp
+        if (copiedAt == lastImageClip) return
+        lastImageClip = copiedAt
+        val resolver = contentResolver
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                try {
+                    resolver.openInputStream(uri)?.use { it.readAtMost(ImageFormats.MAX_IMAGE_BYTES + 1) }
+                } catch (_: IOException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
+                }
+            } ?: return@launch
+            host.lockManager.storeImage(bytes)
+        }
+    }
+
+    private fun java.io.InputStream.readAtMost(limit: Int): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(IMAGE_READ_BUFFER)
+        while (output.size() < limit) {
+            val read = read(buffer, 0, minOf(buffer.size, limit - output.size()))
+            if (read < 0) break
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
     }
 
     private fun PersistableBundle?.isSensitive(): Boolean = this?.getBoolean(EXTRA_IS_SENSITIVE, false) == true
@@ -410,7 +581,8 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
 
     private fun refresh() {
         val view = keyboardView ?: return
-        val secure = KeyboardSecurity.shouldSecureWindow(
+        // Saved images can be as private as anything in the Vault, so screenshots skip them too.
+        val secure = imagesOpen || KeyboardSecurity.shouldSecureWindow(
             locked = locked,
             field = field,
             vaultOpen = vaultOpen,
@@ -441,6 +613,15 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
             return
         }
         view.hideVault()
+        if (imagesOpen && !locked && canShowImages()) {
+            view.showImages(
+                images.map { PanelImage(it.id, thumbnails[it.id], it.pinned) },
+                savingOn = host.settings.saveImages,
+            )
+        } else {
+            imagesOpen = false
+            view.hideImages()
+        }
         val pending = offer
         view.showStrip(
             when {
@@ -457,6 +638,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
                     },
                     canSavePassword = typedPassword != null && host.settings.mayOfferPassword(fieldPackage),
                     canGeneratePassword = KeyboardSecurity.canGeneratePassword(locked, field),
+                    canShowImages = canShowImages(),
                 )
             },
         )
@@ -525,6 +707,9 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         const val PREFERENCES = "ghost_keyboard"
         const val KEY_LANGUAGE = "language"
         const val MAX_STRIP_CLIPS = 15
+        const val SHARED_IMAGES_DIRECTORY = "shared_images"
+        const val SHARED_IMAGE_LIFETIME_MS = 10 * 60_000L
+        const val IMAGE_READ_BUFFER = 64 * 1024
         const val MAX_VAULT_RESULTS = 20
         const val MAX_WORD_DELETE_LOOKBACK = 64
         const val MAX_CURSOR_STEPS_PER_EVENT = 8

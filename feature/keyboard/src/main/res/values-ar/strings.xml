@@ -20,4 +20,15 @@
     <string name="vault_close">✕ إغلاق</string>
     <string name="vault_confirm_non_password">⚠ اضغط مجددًا للإدخال: %1$s</string>
     <string name="key_dev">مفاتيح المطورين</string>
+    <string name="strip_images">🖼 الصور</string>
+    <string name="images_title">الصور المحفوظة (%1$d)</string>
+    <string name="images_close">⌨ الحروف</string>
+    <string name="images_empty">انسخ صورة لتظهر هنا. ويمكنك أيضًا إضافة صور من تطبيق DotGhostBoard.</string>
+    <string name="images_off">حفظ الصور المنسوخة متوقف. فعّله من إعدادات تطبيق DotGhostBoard.</string>
+    <string name="image_pin">📌 تثبيت</string>
+    <string name="image_unpin">إلغاء التثبيت</string>
+    <string name="image_delete">🗑 حذف</string>
+    <string name="image_description">صورة محفوظة</string>
+    <string name="image_copied">هذا التطبيق لا يقبل الصور هنا، لذلك نُسخت الصورة. الصقها.</string>
+    <string name="image_failed">تعذّر فتح الصورة.</string>
 </resources>

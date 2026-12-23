@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,8 +68,10 @@ import dev.dotsuite.ghostboard.core.data.BackupHealth
 import dev.dotsuite.ghostboard.core.data.GhostHost
 import dev.dotsuite.ghostboard.core.data.GhostSettings
 import dev.dotsuite.ghostboard.core.data.HistoryRepository
+import dev.dotsuite.ghostboard.core.data.ImageResult
 import dev.dotsuite.ghostboard.core.data.ImportResult
 import dev.dotsuite.ghostboard.core.data.LockManager
+import dev.dotsuite.ghostboard.core.data.SavedImage
 import dev.dotsuite.ghostboard.core.data.VaultRepository
 import dev.dotsuite.ghostboard.core.data.VerifyBackupResult
 import dev.dotsuite.ghostboard.core.ui.GhostBadge
@@ -89,6 +92,7 @@ import java.text.DateFormat
 import java.time.LocalDate
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -501,6 +505,7 @@ private fun KeyboardSettings(host: GhostHost) {
         }
     }
     KeyboardLanguages(host)
+    SavedImagesSettings(host)
     SwitchRow(R.string.capture_enabled, capture, "capture_switch") {
         capture = it
         settings.captureEnabled = it
@@ -556,6 +561,98 @@ private fun KeyboardSettings(host: GhostHost) {
                 ),
             )
         }
+    }
+}
+
+/**
+ * Saving copied images, adding some from the photo picker, and deleting them all. The photo
+ * picker hands over only the images chosen, so the app needs no access to the photo library.
+ */
+@Composable
+private fun SavedImagesSettings(host: GhostHost) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings = host.settings
+    var saving by remember { mutableStateOf(settings.saveImages) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val gallery by host.lockManager.images.collectAsState()
+    val images by remember(gallery) { gallery?.images ?: MutableStateFlow(emptyList<SavedImage>()) }.collectAsState()
+
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICKED_IMAGES)) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            var added = 0
+            var skipped = 0
+            for (uri in uris) {
+                val bytes = withContext(Dispatchers.IO) {
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(BUFFER_SIZE)
+                            val limit = LockManager.MAX_IMAGE_BYTES + 1
+                            while (output.size() < limit) {
+                                val read = input.read(buffer, 0, minOf(buffer.size, limit - output.size()))
+                                if (read < 0) break
+                                output.write(buffer, 0, read)
+                            }
+                            output.toByteArray()
+                        }
+                    } catch (_: IOException) {
+                        null
+                    } catch (_: SecurityException) {
+                        null
+                    }
+                }
+                when (bytes?.let { host.lockManager.storeImage(it) }) {
+                    ImageResult.SAVED -> added++
+                    ImageResult.ALREADY_SAVED -> Unit
+                    else -> skipped++
+                }
+            }
+            message = context.getString(R.string.images_added, added) +
+                if (skipped > 0) " " + context.getString(R.string.images_skipped, skipped) else ""
+        }
+    }
+
+    SwitchRow(R.string.save_images, saving, "save_images_switch") {
+        saving = it
+        settings.saveImages = it
+    }
+    Text(stringResource(R.string.save_images_note), style = MaterialTheme.typography.bodySmall, color = GhostColors.Muted)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        GhostOutlinedButton(
+            onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            modifier = Modifier.weight(1f).testTag("images_add"),
+        ) {
+            Text(stringResource(R.string.images_add), maxLines = 1)
+        }
+        GhostOutlinedButton(
+            onClick = { confirmClear = true },
+            enabled = images.isNotEmpty(),
+            modifier = Modifier.weight(1f).testTag("images_clear"),
+        ) {
+            Text(stringResource(R.string.images_clear, images.size), maxLines = 1)
+        }
+    }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = GhostColors.Green) }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.images_clear_title)) },
+            text = { Text(stringResource(R.string.images_clear_body, images.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    scope.launch { host.lockManager.clearImages() }
+                }) {
+                    Text(stringResource(R.string.images_clear_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 
@@ -1050,3 +1147,4 @@ internal fun ChangePasswordScreen(lockManager: LockManager, onDone: () -> Unit) 
 }
 
 private const val BUFFER_SIZE = 64 * 1024
+private const val MAX_PICKED_IMAGES = 20

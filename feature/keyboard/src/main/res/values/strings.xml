@@ -21,4 +21,15 @@
     <string name="vault_close">✕ Close</string>
     <string name="vault_confirm_non_password">⚠ Tap again to insert: %1$s</string>
     <string name="key_dev">Dev keys</string>
+    <string name="strip_images">🖼 Images</string>
+    <string name="images_title">Saved images (%1$d)</string>
+    <string name="images_close">⌨ Keys</string>
+    <string name="images_empty">Copy an image and it appears here. You can also add images in the DotGhostBoard app.</string>
+    <string name="images_off">Saving copied images is off. Turn it on in the DotGhostBoard app, in Settings.</string>
+    <string name="image_pin">📌 Pin</string>
+    <string name="image_unpin">Unpin</string>
+    <string name="image_delete">🗑 Delete</string>
+    <string name="image_description">Saved image</string>
+    <string name="image_copied">This app doesn\'t take images here, so the image was copied. Paste it.</string>
+    <string name="image_failed">Couldn\'t open the image.</string>
 </resources>

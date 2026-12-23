@@ -16,6 +16,7 @@ import dev.dotsuite.ghostboard.feature.keyboard.GhostKeyboardView
 import dev.dotsuite.ghostboard.feature.keyboard.KeyboardActions
 import dev.dotsuite.ghostboard.feature.keyboard.KeyboardLayouts
 import dev.dotsuite.ghostboard.feature.keyboard.KeyboardPage
+import dev.dotsuite.ghostboard.feature.keyboard.PanelImage
 import dev.dotsuite.ghostboard.feature.keyboard.StripClip
 import dev.dotsuite.ghostboard.feature.keyboard.StripState
 import dev.dotsuite.ghostboard.feature.keyboard.VaultEntry
@@ -54,6 +55,11 @@ class KeyboardViewTest {
         override fun onCursorMove(delta: Int) { events += "cursor:$delta" }
         override fun onDeleteWord() { events += "delete_word" }
         override fun onSpecialKey(keyCode: Int) { events += "special:$keyCode" }
+        override fun onImages() { events += "images" }
+        override fun onImagesClose() { events += "images_close" }
+        override fun onImage(id: String) { events += "image:$id" }
+        override fun onImagePinned(id: String, pinned: Boolean) { events += "pin:$id:$pinned" }
+        override fun onImageDelete(id: String) { events += "delete_image:$id" }
     }
 
     private fun onMain(block: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
@@ -376,5 +382,30 @@ class KeyboardViewTest {
         is TextView -> listOf(view.text.toString())
         is ViewGroup -> (0 until view.childCount).flatMap { allText(view.getChildAt(it)) }
         else -> emptyList()
+    }
+
+    @Test
+    fun imagesPanelTakesTheKeysPlaceAndInsertsTheTappedImage() = onMain {
+        val view = GhostKeyboardView(context, actions)
+        view.showStrip(StripState.Ready(locked = false, clips = emptyList(), canSavePassword = false, canShowImages = true))
+        view.click("images")
+        val thumbnail = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
+        view.showImages(listOf(PanelImage("a", thumbnail, pinned = true), PanelImage("b", null, pinned = false)), savingOn = true)
+        assertTrue(view.imagesShown)
+        assertNull("The keys are hidden", view.findViewWithTag<View>("key_space")?.takeIf { it.isShown })
+        view.click("image_b")
+        view.click("images_close")
+        view.hideImages()
+        assertFalse(view.imagesShown)
+        assertEquals(listOf("images", "image:b", "images_close"), events)
+    }
+
+    @Test
+    fun noImagesChipWhereImagesDontBelong() = onMain {
+        val view = GhostKeyboardView(context, actions)
+        view.showStrip(StripState.Ready(locked = false, clips = emptyList(), canSavePassword = false, canShowImages = false))
+        assertNull(view.findViewWithTag<View>("images"))
+        view.showStrip(StripState.Ready(locked = true, clips = emptyList(), canSavePassword = false, canShowImages = true))
+        assertNull(view.findViewWithTag<View>("images"))
     }
 }

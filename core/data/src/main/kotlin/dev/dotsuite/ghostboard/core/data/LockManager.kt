@@ -3,6 +3,7 @@ package dev.dotsuite.ghostboard.core.data
 import android.content.Context
 import android.provider.Settings
 import android.util.AtomicFile
+import dev.dotsuite.ghostboard.core.clipboard.ImageFormats
 import dev.dotsuite.ghostboard.core.crypto.AuthenticationFailedException
 import dev.dotsuite.ghostboard.core.crypto.BiometricSlot
 import dev.dotsuite.ghostboard.core.crypto.GuardianShard
@@ -83,6 +84,7 @@ class LockManager(
     private val slotFile = AtomicFile(File(appContext.noBackupFilesDir, SLOT_FILE))
     private val biometricKeys by lazy { BiometricKeys() }
     private val captureQueue = CaptureQueue(appContext)
+    private val imageStore = ImageStore(appContext)
 
     private val _state = MutableStateFlow(LockState.NOT_SET_UP)
     val state: StateFlow<LockState> = _state.asStateFlow()
@@ -97,6 +99,11 @@ class LockManager(
     /** Clipboard history while unlocked, otherwise null. */
     val history: StateFlow<HistoryRepository?> = _history.asStateFlow()
 
+    private val _images = MutableStateFlow<ImageGallery?>(null)
+
+    /** Saved images, while unlocked. */
+    val images: StateFlow<ImageGallery?> = _images.asStateFlow()
+
     private val sessionLock = Any()
     private var session: Session? = null
     private var lockEpoch = 0L
@@ -106,6 +113,7 @@ class LockManager(
         val database: GhostDatabase,
         val repository: VaultRepository,
         val history: HistoryRepository,
+        val images: ImageGallery,
     )
 
     init {
@@ -207,12 +215,14 @@ class LockManager(
             session?.let {
                 it.repository.close()
                 it.history.close()
+                it.images.close()
                 it.database.close()
                 it.rootKey.fill(0)
             }
             session = null
             _repository.value = null
             _history.value = null
+            _images.value = null
         }
         runCatching { biometricKeys.delete() }
         synchronized(slotFile) {
@@ -222,6 +232,7 @@ class LockManager(
         }
         appContext.deleteDatabase(GhostDatabase.FILE_NAME)
         captureQueue.clear()
+        imageStore.clear()
         _state.value = LockState.NOT_SET_UP
     }
 
@@ -440,9 +451,11 @@ class LockManager(
             session = null
             _repository.value = null
             _history.value = null
+            _images.value = null
             current?.let {
                 it.repository.close()
                 it.history.close()
+                it.images.close()
                 it.database.close()
                 it.rootKey.fill(0)
             }
@@ -494,17 +507,20 @@ class LockManager(
                 clock,
                 retention,
             )
+            val images = ImageGallery(imageStore, captureKey.copyOf())
             repository.load()
             history.load()
+            images.load()
             captureQueue.drain(captureKey) { store(it, repository, history) }
             rememberCapturePublicKey(captureKey)
             val abandoned = synchronized(sessionLock) {
                 if (epoch != lockEpoch) {
                     true
                 } else {
-                    session = Session(rootKey.copyOf(), database, repository, history)
+                    session = Session(rootKey.copyOf(), database, repository, history, images)
                     _repository.value = repository
                     _history.value = history
+                    _images.value = images
                     _state.value = state
                     false
                 }
@@ -512,6 +528,7 @@ class LockManager(
             if (abandoned) {
                 repository.close()
                 history.close()
+                images.close()
                 database.close()
             }
         } finally {
@@ -533,6 +550,27 @@ class LockManager(
         if (open != null && store(item, open.repository, open.history)) return@withContext true
         val publicKey = readSlots()?.capturePublicKey ?: return@withContext false
         captureQueue.add(item, publicKey, clock())
+    }
+
+    /**
+     * Keeps an image, locked or not: it's sealed to the capture public key either way. While
+     * unlocked, an image already kept isn't saved twice. Before the first unlock on this version
+     * there's no public key yet, so nothing can be saved.
+     */
+    suspend fun storeImage(bytes: ByteArray): ImageResult = withContext(Dispatchers.Default) {
+        if (bytes.size > ImageFormats.MAX_IMAGE_BYTES) return@withContext ImageResult.TOO_LARGE
+        val image = PreparedImage.from(bytes) ?: return@withContext ImageResult.NOT_AN_IMAGE
+        val publicKey = readSlots()?.capturePublicKey ?: return@withContext ImageResult.NOT_READY
+        val gallery = synchronized(sessionLock) { session?.images }
+        gallery?.add(image, publicKey, clock())?.let { return@withContext it }
+        withContext(Dispatchers.IO) { imageStore.add(image, publicKey, clock()) }
+        ImageResult.SAVED
+    }
+
+    /** Deletes every saved image, pinned ones too. Works locked or not. */
+    suspend fun clearImages() {
+        val gallery = synchronized(sessionLock) { session?.images }
+        if (gallery?.clear() != true) withContext(Dispatchers.IO) { imageStore.clear() }
     }
 
     private suspend fun store(item: CapturedItem, vault: VaultRepository, history: HistoryRepository): Boolean =
@@ -595,6 +633,8 @@ class LockManager(
         Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
     companion object {
+        /** The largest image [storeImage] keeps. */
+        const val MAX_IMAGE_BYTES = ImageFormats.MAX_IMAGE_BYTES
         const val AUTO_WIPE_MAX_FAILURES = 10
         const val CONFIRM_MAX_FAILURES = 3
         const val CONFIRM_GRACE_MS = 120_000L
@@ -606,6 +646,7 @@ class LockManager(
             File(context.noBackupFilesDir, SLOT_FILE).delete()
             context.deleteDatabase(GhostDatabase.FILE_NAME)
             CaptureQueue(context).clear()
+            ImageStore(context).clear()
         }
     }
 }

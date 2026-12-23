@@ -14,5 +14,17 @@
                 android:name="android.view.im"
                 android:resource="@xml/input_method" />
         </service>
+
+        <!-- Hands a saved image to the app being typed in. It serves only the temporary copies
+             in the cache, each for the app it was given to. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.images"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_images" />
+        </provider>
     </application>
 </manifest>
