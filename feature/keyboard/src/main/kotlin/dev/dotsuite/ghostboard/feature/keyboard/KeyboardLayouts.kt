@@ -21,11 +21,46 @@ sealed interface Key {
     data class Enter(override val weight: Float = 1.5f) : Key
     data class Space(override val weight: Float = 4f) : Key
     data class Language(override val weight: Float = 1f) : Key
-    data class ChooseKeyboard(override val weight: Float = 1f) : Key
     data class Page(val label: String, val page: KeyboardPage, override val weight: Float = 1.5f) : Key
 }
 
-enum class KeyboardPage { ENGLISH, ARABIC, SYMBOLS, MORE_SYMBOLS, NUMBERS, DEV }
+enum class KeyboardPage { ENGLISH, ARABIC, RUSSIAN, FRENCH, GERMAN, SYMBOLS, MORE_SYMBOLS, NUMBERS, DEV }
+
+/**
+ * A language the keyboard can type. [code] is what the app's settings store, [keyLabel] is shown
+ * on the language key when this language comes next, and [hasCase] says whether Shift applies.
+ */
+enum class KeyboardLanguage(
+    val code: String,
+    val page: KeyboardPage,
+    val spaceLabel: String,
+    val keyLabel: String,
+    val hasCase: Boolean,
+) {
+    ENGLISH("en", KeyboardPage.ENGLISH, "English", "EN", hasCase = true),
+    ARABIC("ar", KeyboardPage.ARABIC, "عربي", "ع", hasCase = false),
+    RUSSIAN("ru", KeyboardPage.RUSSIAN, "Русский", "RU", hasCase = true),
+    FRENCH("fr", KeyboardPage.FRENCH, "Français", "FR", hasCase = true),
+    GERMAN("de", KeyboardPage.GERMAN, "Deutsch", "DE", hasCase = true),
+    ;
+
+    companion object {
+        val DEFAULT = listOf(ENGLISH, ARABIC)
+
+        fun of(page: KeyboardPage): KeyboardLanguage? = entries.firstOrNull { it.page == page }
+
+        /** Known codes in the keyboard's own order, without repeats; the default if none are known. */
+        fun parse(codes: Collection<String>): List<KeyboardLanguage> =
+            entries.filter { it.code in codes }.ifEmpty { DEFAULT }
+
+        /** The language after [current] in [enabled], wrapping round; the first if [current] isn't one. */
+        fun next(enabled: List<KeyboardLanguage>, current: KeyboardPage): KeyboardLanguage {
+            val languages = enabled.ifEmpty { DEFAULT }
+            val index = languages.indexOfFirst { it.page == current }
+            return languages[(index + 1) % languages.size]
+        }
+    }
+}
 
 object KeyboardLayouts {
     private val defaultRandom = SecureRandom()
@@ -71,22 +106,67 @@ object KeyboardLayouts {
         'ك' to listOf("گ"),
     )
 
-    /** The letters page for a language such as `ar`, `ar-EG`, `ar_EG`, or `en_US`. */
-    fun pageForLanguage(language: String): KeyboardPage =
-        if (language.substringBefore('-').substringBefore('_').equals("ar", ignoreCase = true)) {
-            KeyboardPage.ARABIC
-        } else {
-            KeyboardPage.ENGLISH
-        }
+    private val RUSSIAN_ALTS: Map<Char, List<String>> = mapOf(
+        'й' to listOf("1"),
+        'ц' to listOf("2"),
+        'у' to listOf("3"),
+        'к' to listOf("4"),
+        'е' to listOf("ё", "5"),
+        'н' to listOf("6"),
+        'г' to listOf("7"),
+        'ш' to listOf("8"),
+        'щ' to listOf("9"),
+        'з' to listOf("0"),
+        'ь' to listOf("ъ"),
+    )
+
+    private val FRENCH_ALTS: Map<Char, List<String>> = mapOf(
+        'a' to listOf("à", "â", "æ", "1"),
+        'z' to listOf("2"),
+        'e' to listOf("é", "è", "ê", "ë", "3"),
+        'r' to listOf("4"),
+        't' to listOf("5"),
+        'y' to listOf("ÿ", "6"),
+        'u' to listOf("ù", "û", "ü", "7"),
+        'i' to listOf("î", "ï", "8"),
+        'o' to listOf("ô", "œ", "9"),
+        'p' to listOf("0"),
+        'c' to listOf("ç"),
+    )
+
+    private val GERMAN_ALTS: Map<Char, List<String>> = mapOf(
+        'q' to listOf("1"),
+        'w' to listOf("2"),
+        'e' to listOf("€", "3"),
+        'r' to listOf("4"),
+        't' to listOf("5"),
+        'z' to listOf("6"),
+        'u' to listOf("7"),
+        'i' to listOf("8"),
+        'o' to listOf("9"),
+        'p' to listOf("0"),
+        's' to listOf("ß"),
+    )
+
+    /** The letters page for a language such as `ar`, `ar-EG`, `fr_FR`, or `en_US`; English if unknown. */
+    fun pageForLanguage(language: String): KeyboardPage {
+        val code = language.substringBefore('-').substringBefore('_')
+        return KeyboardLanguage.entries.firstOrNull { it.code.equals(code, ignoreCase = true) }?.page
+            ?: KeyboardPage.ENGLISH
+    }
 
     fun rows(
         page: KeyboardPage,
         shifted: Boolean,
         shuffleNumbers: Boolean = false,
         random: Random = defaultRandom,
+        languageKey: Boolean = true,
     ): List<List<Key>> = when (page) {
-        KeyboardPage.ENGLISH -> english(shifted)
-        KeyboardPage.ARABIC -> arabic()
+        KeyboardPage.ENGLISH -> english(shifted, languageKey)
+        KeyboardPage.ARABIC -> arabic(languageKey)
+        KeyboardPage.RUSSIAN -> russian(shifted, languageKey)
+        KeyboardPage.FRENCH -> french(shifted, languageKey)
+        KeyboardPage.GERMAN -> german(shifted, languageKey)
         KeyboardPage.SYMBOLS -> symbols()
         KeyboardPage.MORE_SYMBOLS -> moreSymbols()
         KeyboardPage.NUMBERS -> numbers(shuffleNumbers, random)
@@ -102,36 +182,66 @@ object KeyboardLayouts {
         Key.Letter(label = text, text = text, alts = altsMap[ch].orEmpty())
     }
 
-    private fun bottomRow(comma: String, commaAlts: List<String>, periodAlts: List<String>): List<Key> = listOf(
+    /**
+     * No globe key here: it sat next to the spacebar and was hit by mistake. Holding the spacebar
+     * opens Android's keyboard menu instead. With one language there's no language key either.
+     */
+    private fun bottomRow(
+        languageKey: Boolean,
+        comma: String = ",",
+        commaAlts: List<String> = listOf(";", ":", "'"),
+        periodAlts: List<String> = listOf("/", ":", "-", "_", ".com"),
+    ): List<Key> = listOfNotNull(
         Key.Page("?123", KeyboardPage.SYMBOLS),
         Key.Letter(comma, comma, commaAlts),
-        Key.Language(),
-        Key.ChooseKeyboard(),
-        Key.Space(),
+        if (languageKey) Key.Language() else null,
+        Key.Space(if (languageKey) 5f else 6f),
         Key.Letter(".", ".", periodAlts),
         Key.Enter(),
     )
 
-    private fun english(shifted: Boolean): List<List<Key>> = listOf(
+    private fun english(shifted: Boolean, languageKey: Boolean): List<List<Key>> = listOf(
         letters("qwertyuiop", shifted, ENGLISH_ALTS),
         letters("asdfghjkl", shifted, ENGLISH_ALTS),
         listOf(Key.Shift()) + letters("zxcvbnm", shifted, ENGLISH_ALTS) + Key.Delete(),
-        bottomRow(
-            comma = ",",
-            commaAlts = listOf(";", ":", "'"),
-            periodAlts = listOf("/", ":", "-", "_", ".com"),
-        ),
+        bottomRow(languageKey),
     )
 
-    private fun arabic(): List<List<Key>> = listOf(
+    private fun arabic(languageKey: Boolean): List<List<Key>> = listOf(
         letters("ضصثقفغعهخحج", altsMap = ARABIC_ALTS),
         letters("شسيبلاتنمكط", altsMap = ARABIC_ALTS),
         letters("ذئءؤرىةوزظد", altsMap = ARABIC_ALTS) + Key.Delete(1.2f),
         bottomRow(
+            languageKey,
             comma = "،",
             commaAlts = listOf(",", "؛", "؟"),
             periodAlts = listOf("؟", "!", ":"),
         ),
+    )
+
+    /** ЙЦУКЕН. Ё is on Е and Ъ on Ь, held down. */
+    private fun russian(shifted: Boolean, languageKey: Boolean): List<List<Key>> = listOf(
+        letters("йцукенгшщзх", shifted, RUSSIAN_ALTS),
+        letters("фывапролджэ", shifted, RUSSIAN_ALTS),
+        listOf(Key.Shift(1f)) + letters("ячсмитьбю", shifted, RUSSIAN_ALTS) + Key.Delete(1f),
+        bottomRow(languageKey, periodAlts = listOf("!", "?", ":", "-", "…")),
+    )
+
+    /** AZERTY. Accented letters are on their base letter, held down. */
+    private fun french(shifted: Boolean, languageKey: Boolean): List<List<Key>> = listOf(
+        letters("azertyuiop", shifted, FRENCH_ALTS),
+        letters("qsdfghjklm", shifted, FRENCH_ALTS),
+        listOf(Key.Shift()) + letters("wxcvbn", shifted, FRENCH_ALTS) + Key.Letter("'", "'", listOf("’", "«", "»")) +
+            Key.Delete(),
+        bottomRow(languageKey, periodAlts = listOf("!", "?", ":", "-", "…", "«", "»")),
+    )
+
+    /** QWERTZ with Ü, Ö and Ä on their own keys. ß is on S, held down. */
+    private fun german(shifted: Boolean, languageKey: Boolean): List<List<Key>> = listOf(
+        letters("qwertzuiopü", shifted, GERMAN_ALTS),
+        letters("asdfghjklöä", shifted, GERMAN_ALTS),
+        listOf(Key.Shift()) + letters("yxcvbnm", shifted, GERMAN_ALTS) + Key.Delete(),
+        bottomRow(languageKey, periodAlts = listOf("!", "?", ":", "-", "…", "„", "“")),
     )
 
     private fun symbols(): List<List<Key>> = listOf(

@@ -32,6 +32,17 @@ class GhostSettings(context: Context) {
     fun mayOfferPassword(packageName: String?) =
         offerPasswords && packageName !in neverOfferPackages
 
+    /**
+     * Codes of the languages the keyboard's language key cycles through, in the order of
+     * [KEYBOARD_LANGUAGES]. Never empty: an empty choice falls back to [DEFAULT_KEYBOARD_LANGUAGES].
+     */
+    var keyboardLanguages: List<String>
+        get() = ordered(preferences.getString("keyboard_languages", null)?.split(',').orEmpty())
+        set(value) = preferences.edit().putString("keyboard_languages", ordered(value).joinToString(",")).apply()
+
+    private fun ordered(codes: Collection<String>) =
+        KEYBOARD_LANGUAGES.filter { it in codes }.ifEmpty { DEFAULT_KEYBOARD_LANGUAGES }
+
     var retentionCount: Int
         get() = preferences.getInt("retention_count", DEFAULT_RETENTION)
         set(value) = preferences.edit().putInt("retention_count", value).apply()
@@ -76,6 +87,10 @@ class GhostSettings(context: Context) {
 
     companion object {
         const val DEFAULT_RETENTION = 200
+
+        /** Every language the keyboard has a layout for, in the order it switches between them. */
+        val KEYBOARD_LANGUAGES = listOf("en", "ar", "ru", "fr", "de")
+        val DEFAULT_KEYBOARD_LANGUAGES = listOf("en", "ar")
     }
 }
 

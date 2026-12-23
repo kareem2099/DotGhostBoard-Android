@@ -125,6 +125,8 @@
     <string name="keyboard_note">Android only lets a keyboard or the open app read the clipboard. With this keyboard active, what you copy is captured. With another keyboard, use Share, the Quick Settings tile, or open this app.</string>
     <string name="keyboard_enable">Turn on the keyboard</string>
     <string name="keyboard_choose">Switch keyboard</string>
+    <string name="keyboard_languages">Keyboard languages</string>
+    <string name="keyboard_languages_note">The language key switches between the ones you choose. Pick one and the key goes away.</string>
     <string name="capture_enabled">Capture copied text</string>
     <string name="offer_passwords">Offer to save passwords</string>
     <string name="offer_passwords_note">The keyboard reads password fields only to make this offer. The offer appears in the keyboard, or as a notification without the password if the keyboard has closed. The password stays in memory, is forgotten if you decline or after 5 minutes, and is never saved unless you tap Save.</string>

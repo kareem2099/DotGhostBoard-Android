@@ -9,6 +9,29 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0-beta04]
+
+More languages, and a keyboard that stays out of your way.
+
+### Added
+
+- Russian (ЙЦУКЕН), French (AZERTY) and German (QWERTZ) keyboards. Hold a letter for its
+  accented forms: é è ê on E, ç on C, ß on S, ё on Е, ъ on Ь.
+- Choose your keyboard languages in Settings. The language key switches between the ones you
+  choose, and goes away if you choose only one. English and Arabic are on by default.
+
+### Changed
+
+- The globe key next to the spacebar is gone, and the spacebar takes its place. It was easy
+  to hit by mistake. Hold the spacebar to switch to another keyboard.
+- The keyboard is listed once in Android's settings and keyboard menu, not once for Arabic
+  and once for English. Switch between them with the keyboard's own language key.
+
+### Fixed
+
+- Importing 2FA accounts from a file failed with "couldn't read the file" on Android 10, 11
+  and 12.
+
 ## [1.0.0-beta03]
 
 A faster keyboard for fast typists.
@@ -98,7 +121,8 @@ First alpha. Covers the v1.0.0 "Wraith" and v1.1.0 "Banshee" roadmap milestones.
 - Live sync with the Linux app isn't available yet. It's planned for v1.2.0.
 - Clipboard clearing after 30 seconds is best effort, because Android may stop the app first.
 
-[Unreleased]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta03...HEAD
+[Unreleased]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta04...HEAD
+[1.0.0-beta04]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta03...v1.0.0-beta04
 [1.0.0-beta03]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta02...v1.0.0-beta03
 [1.0.0-beta02]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta01...v1.0.0-beta02
 [1.0.0-beta01]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-alpha01...v1.0.0-beta01

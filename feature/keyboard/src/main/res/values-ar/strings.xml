@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="subtype_english">الإنجليزية</string>
-    <string name="subtype_arabic">العربية</string>
     <string name="key_shift">حروف كبيرة</string>
     <string name="key_delete">حذف</string>
     <string name="key_space">مسافة</string>
     <string name="key_enter">إدخال</string>
     <string name="key_language">تغيير اللغة</string>
-    <string name="key_choose_keyboard">اختيار الكيبورد</string>
     <string name="strip_locked">🔒 افتح القفل لاستخدام النصوص والخزنة</string>
     <string name="strip_empty">📋 يظهر هنا ما تنسخه</string>
     <string name="strip_vault">🔐 الخزنة</string>

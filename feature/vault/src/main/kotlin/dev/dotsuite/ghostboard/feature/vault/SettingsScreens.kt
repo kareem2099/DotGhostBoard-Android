@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,6 +65,7 @@ import dev.dotsuite.ghostboard.core.data.AuditEntry
 import dev.dotsuite.ghostboard.core.data.AuditEventType
 import dev.dotsuite.ghostboard.core.data.BackupHealth
 import dev.dotsuite.ghostboard.core.data.GhostHost
+import dev.dotsuite.ghostboard.core.data.GhostSettings
 import dev.dotsuite.ghostboard.core.data.HistoryRepository
 import dev.dotsuite.ghostboard.core.data.ImportResult
 import dev.dotsuite.ghostboard.core.data.LockManager
@@ -497,6 +500,7 @@ private fun KeyboardSettings(host: GhostHost) {
             Text(stringResource(R.string.keyboard_choose), maxLines = 1)
         }
     }
+    KeyboardLanguages(host)
     SwitchRow(R.string.capture_enabled, capture, "capture_switch") {
         capture = it
         settings.captureEnabled = it
@@ -550,6 +554,54 @@ private fun KeyboardSettings(host: GhostHost) {
                     borderColor = GhostColors.FieldBorder,
                     selectedBorderColor = GhostColors.GreenBorder,
                 ),
+            )
+        }
+    }
+}
+
+/** Each language's name in that language, as people look for it. */
+private val KEYBOARD_LANGUAGE_NAMES = mapOf(
+    "en" to "English",
+    "ar" to "العربية",
+    "ru" to "Русский",
+    "fr" to "Français",
+    "de" to "Deutsch",
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KeyboardLanguages(host: GhostHost) {
+    val settings = host.settings
+    var chosen by remember { mutableStateOf(settings.keyboardLanguages) }
+    Text(stringResource(R.string.keyboard_languages), style = MaterialTheme.typography.labelLarge)
+    Text(stringResource(R.string.keyboard_languages_note), style = MaterialTheme.typography.bodySmall, color = GhostColors.Muted)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GhostSettings.KEYBOARD_LANGUAGES.forEach { code ->
+            val selected = code in chosen
+            FilterChip(
+                selected = selected,
+                // The keyboard needs at least one language, so the last one stays on.
+                onClick = {
+                    val next = if (selected) chosen - code else chosen + code
+                    if (next.isNotEmpty()) {
+                        settings.keyboardLanguages = next
+                        chosen = settings.keyboardLanguages
+                    }
+                },
+                label = { Text(KEYBOARD_LANGUAGE_NAMES[code] ?: code) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = GhostColors.Field,
+                    labelColor = GhostColors.Muted,
+                    selectedContainerColor = GhostColors.GreenDark,
+                    selectedLabelColor = GhostColors.Green,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selected,
+                    borderColor = GhostColors.FieldBorder,
+                    selectedBorderColor = GhostColors.GreenBorder,
+                ),
+                modifier = Modifier.testTag("keyboard_language_$code"),
             )
         }
     }

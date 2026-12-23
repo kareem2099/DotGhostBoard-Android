@@ -20,8 +20,8 @@ android {
         applicationId = "dev.dotsuite.ghostboard"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0.0-beta03"
+        versionCode = 5
+        versionName = "1.0.0-beta04"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testProguardFiles("benchmark-rules.pro")
     }

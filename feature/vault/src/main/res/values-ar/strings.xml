@@ -125,6 +125,8 @@
     <string name="keyboard_note">لا يسمح أندرويد بقراءة الحافظة إلا للكيبورد أو للتطبيق المفتوح. عند استخدام هذا الكيبورد يُلتقط ما تنسخه. ومع كيبورد آخر استخدم المشاركة، أو زر الإعدادات السريعة، أو افتح هذا التطبيق.</string>
     <string name="keyboard_enable">تفعيل الكيبورد</string>
     <string name="keyboard_choose">تبديل الكيبورد</string>
+    <string name="keyboard_languages">لغات الكيبورد</string>
+    <string name="keyboard_languages_note">يبدّل زر اللغة بين اللغات التي تختارها. إذا اخترت لغة واحدة يختفي الزر.</string>
     <string name="capture_enabled">التقاط النص المنسوخ</string>
     <string name="offer_passwords">عرض حفظ كلمات المرور</string>
     <string name="offer_passwords_note">يقرأ الكيبورد خانات كلمات المرور لهذا العرض فقط. يظهر العرض في الكيبورد، أو في إشعار بدون كلمة المرور إذا أُغلق الكيبورد. تبقى كلمة المرور في الذاكرة، وتُنسى إذا رفضت أو بعد 5 دقائق، ولا تُحفظ أبدًا إلا إذا ضغطت حفظ.</string>

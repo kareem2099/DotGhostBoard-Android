@@ -2,6 +2,7 @@ package dev.dotsuite.ghostboard.feature.keyboard
 
 import java.util.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,5 +61,74 @@ class KeyboardLayoutsTest {
             assertTrue("Missing Delete on $page", flat.any { it is Key.Delete })
             assertTrue("Missing Enter on $page", flat.any { it is Key.Enter })
         }
+    }
+
+    private fun letters(page: KeyboardPage, shifted: Boolean = false) =
+        KeyboardLayouts.rows(page, shifted).flatten().filterIsInstance<Key.Letter>()
+
+    @Test
+    fun russianHasAllThirtyThreeLetters() {
+        val keys = letters(KeyboardPage.RUSSIAN)
+        val typed = (keys.map { it.text } + keys.flatMap { it.alts }).filter { it.length == 1 && it[0].isLetter() }.toSet()
+        assertEquals("абвгдеёжзийклмнопрстуфхцчшщъыьэюя".map { it.toString() }.toSet(), typed)
+        assertEquals("йцукенгшщзх", KeyboardLayouts.rows(KeyboardPage.RUSSIAN, false).first().joinToString("") { (it as Key.Letter).text })
+    }
+
+    @Test
+    fun frenchIsAzertyWithAccentsOnTheirLetters() {
+        val keys = letters(KeyboardPage.FRENCH)
+        assertEquals("azertyuiop", keys.take(10).joinToString("") { it.text })
+        assertTrue(keys.first { it.text == "e" }.alts.containsAll(listOf("é", "è", "ê", "ë")))
+        assertTrue("ç" in keys.first { it.text == "c" }.alts)
+        assertTrue("à" in keys.first { it.text == "a" }.alts)
+    }
+
+    @Test
+    fun germanIsQwertzWithUmlauts() {
+        val keys = letters(KeyboardPage.GERMAN)
+        assertEquals("qwertzuiopü", keys.take(11).joinToString("") { it.text })
+        assertTrue(keys.map { it.text }.containsAll(listOf("ä", "ö", "ü", "y")))
+        assertTrue("ß" in keys.first { it.text == "s" }.alts)
+    }
+
+    @Test
+    fun shiftCapitalisesEveryLanguageWithCase() {
+        assertTrue(letters(KeyboardPage.RUSSIAN, shifted = true).any { it.text == "Й" })
+        assertTrue(letters(KeyboardPage.FRENCH, shifted = true).any { it.text == "A" })
+        assertTrue(letters(KeyboardPage.GERMAN, shifted = true).any { it.text == "Ü" })
+    }
+
+    @Test
+    fun noGlobeKeyAndTheLanguageKeyOnlyWithMoreThanOneLanguage() {
+        listOf(KeyboardPage.ENGLISH, KeyboardPage.ARABIC, KeyboardPage.RUSSIAN, KeyboardPage.FRENCH, KeyboardPage.GERMAN).forEach { page ->
+            val withKey = KeyboardLayouts.rows(page, false).last()
+            val withoutKey = KeyboardLayouts.rows(page, false, languageKey = false).last()
+            assertTrue("$page", withKey.any { it is Key.Language })
+            assertFalse("$page", withoutKey.any { it is Key.Language })
+            // The spacebar takes the room the removed keys left.
+            assertEquals("$page", withKey.sumOf { it.weight.toDouble() }, withoutKey.sumOf { it.weight.toDouble() }, 0.001)
+        }
+    }
+
+    @Test
+    fun languageKeyCyclesThroughTheChosenLanguagesInOrder() {
+        val chosen = KeyboardLanguage.parse(listOf("de", "en", "ru", "xx"))
+        assertEquals(listOf(KeyboardLanguage.ENGLISH, KeyboardLanguage.RUSSIAN, KeyboardLanguage.GERMAN), chosen)
+        assertEquals(KeyboardLanguage.RUSSIAN, KeyboardLanguage.next(chosen, KeyboardPage.ENGLISH))
+        assertEquals(KeyboardLanguage.GERMAN, KeyboardLanguage.next(chosen, KeyboardPage.RUSSIAN))
+        assertEquals(KeyboardLanguage.ENGLISH, KeyboardLanguage.next(chosen, KeyboardPage.GERMAN))
+        // From a page that isn't one of them, such as symbols or a language just turned off.
+        assertEquals(KeyboardLanguage.ENGLISH, KeyboardLanguage.next(chosen, KeyboardPage.ARABIC))
+        assertEquals(KeyboardLanguage.DEFAULT, KeyboardLanguage.parse(emptyList()))
+        assertEquals(KeyboardLanguage.ENGLISH, KeyboardLanguage.next(listOf(KeyboardLanguage.ENGLISH), KeyboardPage.ENGLISH))
+    }
+
+    @Test
+    fun phoneLanguagesPickTheirLetters() {
+        assertEquals(KeyboardPage.ARABIC, KeyboardLayouts.pageForLanguage("ar_EG"))
+        assertEquals(KeyboardPage.RUSSIAN, KeyboardLayouts.pageForLanguage("ru-RU"))
+        assertEquals(KeyboardPage.FRENCH, KeyboardLayouts.pageForLanguage("fr"))
+        assertEquals(KeyboardPage.GERMAN, KeyboardLayouts.pageForLanguage("DE_at"))
+        listOf("en", "", "arn", "es").forEach { assertEquals(it, KeyboardPage.ENGLISH, KeyboardLayouts.pageForLanguage(it)) }
     }
 }

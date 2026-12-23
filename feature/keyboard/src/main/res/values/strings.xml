@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="keyboard_name">DotGhostBoard</string>
-    <string name="subtype_english">English</string>
-    <string name="subtype_arabic">Arabic</string>
+    <string name="keyboard_name" translatable="false">DotGhostBoard</string>
     <string name="key_shift">Shift</string>
     <string name="key_delete">Delete</string>
     <string name="key_space">Space</string>
     <string name="key_enter">Enter</string>
     <string name="key_language">Change language</string>
-    <string name="key_choose_keyboard">Choose keyboard</string>
     <string name="strip_locked">🔒 Unlock to use clips and Vault</string>
     <string name="strip_empty">📋 Copied text appears here</string>
     <string name="strip_vault">🔐 Vault</string>

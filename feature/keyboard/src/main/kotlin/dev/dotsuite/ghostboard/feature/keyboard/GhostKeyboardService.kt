@@ -11,9 +11,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
-import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
-import android.view.inputmethod.InputMethodSubtype
 import dev.dotsuite.ghostboard.core.clipboard.CapturePolicy
 import dev.dotsuite.ghostboard.core.clipboard.FieldInfo
 import dev.dotsuite.ghostboard.core.crypto.PasswordTools
@@ -106,6 +104,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onCreateInputView(): View {
         val view = GhostKeyboardView(this, this)
+        view.setLanguages(languages())
         view.showPage(defaultPage())
         keyboardView = view
         return view
@@ -130,6 +129,8 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         vaultQuery = ""
         pendingVaultConfirmId = null
         keyboardView?.setStealthMode(KeyboardSecurity.shouldSuppressKeyFeedback(field))
+        // The languages may have changed in the app's settings since the keyboard was last open.
+        keyboardView?.setLanguages(languages())
         keyboardView?.showPage(pageFor(info), shuffleNumbers = field.isNumericPassword)
         // Android may have changed the clipboard while the keyboard wasn't listening.
         readClipboard(isNewCopy = false)
@@ -242,31 +243,15 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onLanguage() {
         val view = keyboardView ?: return
-        val next = if (view.page == KeyboardPage.ARABIC) KeyboardPage.ENGLISH else KeyboardPage.ARABIC
+        val next = KeyboardLanguage.next(view.languages, view.page).page
         view.showPage(next)
-        // Keeps Android's input method menu in step with the key.
-        val target = enabledLanguageSubtypes().firstOrNull { it.page() == next }
-        val id = ownInputMethod()?.id
-        if (target != null && id != null) {
-            switchInputMethod(id, target)
-        } else {
-            getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit().putString(KEY_LANGUAGE, next.name).apply()
-        }
+        getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit().putString(KEY_LANGUAGE, next.name).apply()
     }
 
     /** Opens Android's menu, so choosing another keyboard is always deliberate. */
     override fun onChooseKeyboard() {
         keyboardView?.hidePopups()
         getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-    }
-
-    /** Called when the user picks a language from Android's input method menu. */
-    override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype) {
-        super.onCurrentInputMethodSubtypeChanged(newSubtype)
-        val view = keyboardView ?: return
-        if (view.page == KeyboardPage.ENGLISH || view.page == KeyboardPage.ARABIC) {
-            if (!field.isPassword) view.showPage(newSubtype.page())
-        }
     }
 
     override fun onClip(id: String) {
@@ -477,30 +462,19 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
         )
     }
 
+    private fun languages(): List<KeyboardLanguage> = KeyboardLanguage.parse(host.settings.keyboardLanguages)
+
+    /**
+     * The language last chosen with the language key, or else the phone's language, as long as
+     * it's still one of the chosen languages. Otherwise the first chosen language.
+     */
     private fun defaultPage(): KeyboardPage {
-        val manager = getSystemService(InputMethodManager::class.java)
-        val current = manager.currentInputMethodSubtype
-        if (current != null && enabledLanguageSubtypes().size > 1) return current.page()
+        val enabled = languages().map { it.page }
         val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE).getString(KEY_LANGUAGE, null)
             ?.let { runCatching { KeyboardPage.valueOf(it) }.getOrNull() }
-        return when {
-            saved != null -> saved
-            current != null -> current.page()
-            else -> KeyboardLayouts.pageForLanguage(Locale.getDefault().language)
-        }
+        val phone = KeyboardLayouts.pageForLanguage(Locale.getDefault().language)
+        return listOfNotNull(saved, phone).firstOrNull { it in enabled } ?: enabled.first()
     }
-
-    private fun ownInputMethod(): InputMethodInfo? = getSystemService(InputMethodManager::class.java)
-        .enabledInputMethodList
-        .firstOrNull { it.packageName == packageName && it.serviceName == javaClass.name }
-
-    private fun enabledLanguageSubtypes(): List<InputMethodSubtype> {
-        val info = ownInputMethod() ?: return emptyList()
-        return getSystemService(InputMethodManager::class.java).getEnabledInputMethodSubtypeList(info, true)
-    }
-
-    private fun InputMethodSubtype.page(): KeyboardPage =
-        KeyboardLayouts.pageForLanguage(languageTag.ifEmpty { @Suppress("DEPRECATION") locale })
 
     private fun pageFor(info: EditorInfo): KeyboardPage = when (info.inputType and InputType.TYPE_MASK_CLASS) {
         InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> KeyboardPage.NUMBERS

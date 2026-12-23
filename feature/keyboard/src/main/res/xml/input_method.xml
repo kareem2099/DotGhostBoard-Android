@@ -1,14 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- No subtypes: Arabic and English are one keyboard, switched with its own language key,
+     so Android lists it once rather than once per language. -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="dev.dotsuite.ghostboard.MainActivity">
-    <subtype
-        android:imeSubtypeLocale="en_US"
-        android:imeSubtypeMode="keyboard"
-        android:languageTag="en-US"
-        android:label="@string/subtype_english" />
-    <subtype
-        android:imeSubtypeLocale="ar"
-        android:imeSubtypeMode="keyboard"
-        android:languageTag="ar"
-        android:label="@string/subtype_arabic" />
-</input-method>
+    android:settingsActivity="dev.dotsuite.ghostboard.MainActivity" />

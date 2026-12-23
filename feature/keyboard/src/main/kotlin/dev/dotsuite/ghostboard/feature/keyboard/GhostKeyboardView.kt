@@ -119,9 +119,13 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         private set
 
     private var languagePage = KeyboardPage.ENGLISH
+
+    /** The languages the language key cycles through, in order. */
+    var languages: List<KeyboardLanguage> = KeyboardLanguage.DEFAULT
+        private set
     private var altPopup: PopupWindow? = null
 
-    /** Cached references for in-place Shift updates on the English page without rebuilding views. */
+    /** Cached references for in-place Shift updates on a letters page without rebuilding views. */
     private var shiftKeyView: TextView? = null
     private var shiftableLetterViews: List<Pair<TextView, String>> = emptyList()
     private var lastShuffledNumbers = false
@@ -169,12 +173,17 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         renderKeys(shuffleNumbers = lastShuffledNumbers)
     }
 
+    /** Sets the languages the language key cycles through. Takes effect on the next page shown. */
+    fun setLanguages(enabled: List<KeyboardLanguage>) {
+        languages = enabled.ifEmpty { KeyboardLanguage.DEFAULT }
+    }
+
     fun showPage(newPage: KeyboardPage, shuffleNumbers: Boolean = false, random: Random? = null) {
         hidePopups()
-        if (newPage == KeyboardPage.ARABIC || newPage == KeyboardPage.ENGLISH) languagePage = newPage
+        if (KeyboardLanguage.of(newPage) != null) languagePage = newPage
         page = newPage
         lastShuffledNumbers = newPage == KeyboardPage.NUMBERS && shuffleNumbers
-        if (newPage != KeyboardPage.ENGLISH) shiftState = ShiftState.OFF
+        if (!hasCase(newPage)) shiftState = ShiftState.OFF
         renderKeys(shuffleNumbers = lastShuffledNumbers, random = random)
     }
 
@@ -294,10 +303,12 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         shiftKeyView = null
         val entries = mutableListOf<KeyEntry>()
         val shiftable = mutableListOf<Pair<TextView, String>>()
+        val shifted = shiftState != ShiftState.OFF
+        val languageKey = languages.size > 1
         val rows = if (random != null) {
-            KeyboardLayouts.rows(page, shiftState != ShiftState.OFF, shuffleNumbers, random)
+            KeyboardLayouts.rows(page, shifted, shuffleNumbers, random, languageKey)
         } else {
-            KeyboardLayouts.rows(page, shiftState != ShiftState.OFF, shuffleNumbers)
+            KeyboardLayouts.rows(page, shifted, shuffleNumbers, languageKey = languageKey)
         }
         rows.forEach { row ->
             val rowView = LinearLayout(context).apply {
@@ -308,7 +319,7 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
                 val view = keyView(key)
                 entries += KeyEntry(key, view)
                 if (key is Key.Shift) shiftKeyView = view
-                if (page == KeyboardPage.ENGLISH && key is Key.Letter && key.text.length == 1 && key.text[0].isLetter()) {
+                if (hasCase(page) && key is Key.Letter && key.text.length == 1 && key.text[0].isLetter()) {
                     shiftable += view to key.text.lowercase()
                 }
                 rowView.addView(view, LayoutParams(0, dp(KEY_HEIGHT_DP), key.weight).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
@@ -319,9 +330,9 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         keyEntries = entries
     }
 
-    /** Updates English letter case and shift glyph in-place without recreating any views. */
+    /** Updates letter case and the shift glyph in place without recreating any views. */
     private fun updateShiftLabelsInPlace() {
-        if (page != KeyboardPage.ENGLISH || shiftableLetterViews.isEmpty()) {
+        if (!hasCase(page) || shiftableLetterViews.isEmpty()) {
             renderKeys()
             return
         }
@@ -362,14 +373,21 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
                 true
             }
         }
+        if (key is Key.Space) {
+            view.setOnLongClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                actions.onChooseKeyboard()
+                true
+            }
+        }
         return view
     }
 
     private fun press(key: Key, view: TextView) {
         when (key) {
             is Key.Letter -> {
-                // Read current displayed text for English keys updated in-place by Shift.
-                val emitted = if (page == KeyboardPage.ENGLISH && key.text.length == 1 && key.text[0].isLetter()) {
+                // Read the displayed text, which Shift updates in place.
+                val emitted = if (hasCase(page) && key.text.length == 1 && key.text[0].isLetter()) {
                     view.text.toString()
                 } else {
                     key.text
@@ -390,14 +408,20 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
             is Key.Enter -> actions.onEnter()
             is Key.Space -> actions.onText(" ")
             is Key.Language -> actions.onLanguage()
-            is Key.ChooseKeyboard -> actions.onChooseKeyboard()
             // "ABC" returns to whichever language the user was typing in.
             is Key.Page -> showPage(if (key.page == KeyboardPage.ENGLISH) languagePage else key.page)
         }
     }
 
-    private fun showAltPopup(anchor: View, alts: List<String>) {
+    private fun showAltPopup(anchor: View, letterAlts: List<String>) {
         hidePopups()
+        // With Shift on, accented letters come out in capitals too: É, not é.
+        val upper = hasCase(page) && shiftState != ShiftState.OFF
+        val alts = if (upper) {
+            letterAlts.map { if (it.length == 1 && it[0].isLetter()) it[0].uppercaseChar().toString() else it }
+        } else {
+            letterAlts
+        }
         val container = LinearLayout(context).apply {
             orientation = HORIZONTAL
             filterTouchesWhenObscured = true
@@ -580,6 +604,8 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
                 if (key.alts.isNotEmpty()) handler.postDelayed(pointer.hold, longPressMs)
             } else if (key is Key.Delete) {
                 handler.postDelayed(pointer.hold, DELETE_REPEAT_DELAY_MS)
+            } else if (key is Key.Space) {
+                handler.postDelayed(pointer.hold, longPressMs)
             }
         }
 
@@ -601,6 +627,7 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         private fun moveCursor(pointer: Pointer, x: Float) {
             if (!pointer.dragging) {
                 if (abs(x - pointer.downX) < spaceDragStartPx) return
+                handler.removeCallbacks(pointer.hold)
                 pointer.dragging = true
                 pointer.done = true
                 pointer.lastX = x
@@ -650,10 +677,18 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
                     hidePreview()
                     showAltPopup(pointer.entry.view, key.alts)
                 }
+                // Holding the spacebar still opens Android's keyboard menu, as on Gboard.
+                is Key.Space -> if (!pointer.dragging) {
+                    pointer.done = true
+                    pointer.entry.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    actions.onChooseKeyboard()
+                }
                 else -> Unit
             }
         }
     }
+
+    private fun hasCase(page: KeyboardPage) = KeyboardLanguage.of(page)?.hasCase == true
 
     private fun keyLabel(key: Key): String = when (key) {
         is Key.Letter -> key.label
@@ -661,14 +696,9 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         is Key.Shift -> if (shiftState == ShiftState.LOCKED) "⇪" else "⇧"
         is Key.Delete -> "⌫"
         is Key.Enter -> "↵"
-        is Key.Space -> when (page) {
-            KeyboardPage.ARABIC -> "عربي"
-            KeyboardPage.ENGLISH -> "English"
-            KeyboardPage.DEV -> "Dev"
-            else -> ""
-        }
-        is Key.Language -> if (page == KeyboardPage.ARABIC) "EN" else "ع"
-        is Key.ChooseKeyboard -> "🌐"
+        is Key.Space -> KeyboardLanguage.of(page)?.spaceLabel ?: if (page == KeyboardPage.DEV) "Dev" else ""
+        // Names the language the key switches to.
+        is Key.Language -> KeyboardLanguage.next(languages, page).keyLabel
         is Key.Page -> key.label
     }
 
@@ -680,7 +710,6 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         is Key.Enter -> context.getString(R.string.key_enter)
         is Key.Space -> context.getString(R.string.key_space)
         is Key.Language -> context.getString(R.string.key_language)
-        is Key.ChooseKeyboard -> context.getString(R.string.key_choose_keyboard)
         is Key.Page -> if (key.page == KeyboardPage.DEV) context.getString(R.string.key_dev) else key.label
     }
 
@@ -692,7 +721,6 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         is Key.Enter -> "key_enter"
         is Key.Space -> "key_space"
         is Key.Language -> "key_language"
-        is Key.ChooseKeyboard -> "key_choose"
         is Key.Page -> "key_page_${key.page}"
     }
 

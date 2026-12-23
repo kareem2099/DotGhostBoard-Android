@@ -257,7 +257,7 @@ internal fun OtpListScreen(
         scope.launch {
             val bytes = withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { it.readNBytes(OtpImport.MAX_EXPORT_BYTES + 1) }
+                    context.contentResolver.openInputStream(uri)?.use { it.readAtMost(OtpImport.MAX_EXPORT_BYTES + 1) }
                 }.getOrNull()
             }
             if (bytes == null) {
@@ -1002,4 +1002,19 @@ internal fun SendToComputerScreen(repository: VaultRepository, onClose: () -> Un
             QrPager(outgoing.parts, modifier = Modifier.fillMaxWidth())
         }
     }
+}
+
+/**
+ * Reads up to [limit] bytes. InputStream.readNBytes does the same but only exists from
+ * Android 13, and on older phones calling it fails.
+ */
+private fun java.io.InputStream.readAtMost(limit: Int): ByteArray {
+    val output = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    while (output.size() < limit) {
+        val read = read(buffer, 0, minOf(buffer.size, limit - output.size()))
+        if (read < 0) break
+        output.write(buffer, 0, read)
+    }
+    return output.toByteArray()
 }

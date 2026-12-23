@@ -76,13 +76,14 @@ class KeyboardViewTest {
     @Test
     fun languageTagsPickTheRightLetters() {
         listOf("ar", "ar-EG", "ar_EG", "AR").forEach { assertEquals(it, KeyboardPage.ARABIC, KeyboardLayouts.pageForLanguage(it)) }
-        listOf("en", "en-US", "en_US", "", "fr", "arn").forEach { assertEquals(it, KeyboardPage.ENGLISH, KeyboardLayouts.pageForLanguage(it)) }
+        listOf("en", "en-US", "en_US", "", "es", "arn").forEach { assertEquals(it, KeyboardPage.ENGLISH, KeyboardLayouts.pageForLanguage(it)) }
     }
 
     @Test
-    fun globeKeyAsksRatherThanLeaving() = onMain {
+    fun holdingSpaceAsksForAnotherKeyboardRatherThanLeaving() = onMain {
         val view = GhostKeyboardView(context, actions)
-        view.click("key_choose")
+        assertNull("The globe key is gone", view.findViewWithTag<View>("key_choose"))
+        assertTrue(checkNotNull(view.findViewWithTag<View>("key_space")).performLongClick())
         view.click("key_language")
         assertEquals(listOf("choose", "language"), events)
     }
