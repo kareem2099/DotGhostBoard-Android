@@ -3,6 +3,9 @@ package dev.dotsuite.ghostboard
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -129,6 +132,124 @@ class KeyboardViewTest {
         assertTrue(view.stealthMode)
         view.setStealthMode(false)
         assertFalse(view.stealthMode)
+    }
+
+    /** A keyboard laid out at phone width, so touches can be sent to real key positions. */
+    private fun laidOutKeyboard(): GhostKeyboardView = GhostKeyboardView(context, actions).apply {
+        measure(
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        layout(0, 0, measuredWidth, measuredHeight)
+    }
+
+    private fun View.key(tag: String): View = checkNotNull(findViewWithTag<View>(tag)) { "No view tagged $tag" }
+
+    /** The key grid, which handles every touch on the keys. */
+    private fun View.grid(): View = (key("key_q").parent as View).parent as View
+
+    /** Where a key's centre is, in the grid's coordinates. */
+    private fun View.centreOf(tag: String): Pair<Float, Float> {
+        val key = key(tag)
+        val row = key.parent as View
+        return (row.left + key.left + key.width / 2f) to (row.top + key.top + key.height / 2f)
+    }
+
+    /** A touch event; each point is (pointer id, x, y). */
+    private fun touch(action: Int, vararg points: Triple<Int, Float, Float>, flags: Int = 0): MotionEvent {
+        val properties = points.map { point ->
+            MotionEvent.PointerProperties().apply {
+                id = point.first
+                toolType = MotionEvent.TOOL_TYPE_FINGER
+            }
+        }.toTypedArray()
+        val coords = points.map { point ->
+            MotionEvent.PointerCoords().apply {
+                x = point.second
+                y = point.third
+                pressure = 1f
+                size = 1f
+            }
+        }.toTypedArray()
+        val now = SystemClock.uptimeMillis()
+        return MotionEvent.obtain(now, now, action, points.size, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, flags)
+    }
+
+    private fun pointerAction(action: Int, index: Int) = action or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+
+    private fun View.tap(x: Float, y: Float) {
+        dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN, Triple(0, x, y)))
+        dispatchTouchEvent(touch(MotionEvent.ACTION_UP, Triple(0, x, y)))
+    }
+
+    @Test
+    fun rollingTapsTypeInTheOrderTheyWerePressed() = onMain {
+        val view = laidOutKeyboard()
+        val grid = view.grid()
+        val (qx, qy) = view.centreOf("key_q")
+        val (wx, wy) = view.centreOf("key_w")
+        val (ex, ey) = view.centreOf("key_e")
+        val q = Triple(0, qx, qy)
+        val w = Triple(1, wx, wy)
+        val e = Triple(2, ex, ey)
+        // w comes down before q lifts, and e before w lifts: how a fast typist actually types.
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN, q))
+        grid.dispatchTouchEvent(touch(pointerAction(MotionEvent.ACTION_POINTER_DOWN, 1), q, w))
+        assertEquals(listOf("text:q"), events)
+        grid.dispatchTouchEvent(touch(pointerAction(MotionEvent.ACTION_POINTER_DOWN, 2), q, w, e))
+        grid.dispatchTouchEvent(touch(pointerAction(MotionEvent.ACTION_POINTER_UP, 0), q, w, e))
+        grid.dispatchTouchEvent(touch(pointerAction(MotionEvent.ACTION_POINTER_UP, 0), w, e))
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_UP, e))
+        assertEquals(listOf("text:q", "text:w", "text:e"), events)
+    }
+
+    @Test
+    fun tapsBetweenKeysAndSmallSlidesStillType() = onMain {
+        val view = laidOutKeyboard()
+        val grid = view.grid()
+        val q = view.key("key_q")
+        val w = view.key("key_w")
+        val row = q.parent as View
+        val (_, y) = view.centreOf("key_q")
+        // Just short of w, in the gap that used to swallow the tap.
+        grid.tap(row.left + w.left - 1f, y)
+        // Just past q, in the same gap.
+        grid.tap(row.left + q.right + 1f, y)
+        // A finger that slides a little before lifting still types its key.
+        val (ax, ay) = view.centreOf("key_a")
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN, Triple(0, ax, ay)))
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_MOVE, Triple(0, ax + 30f, ay + 10f)))
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_UP, Triple(0, ax + 30f, ay + 10f)))
+        assertEquals(listOf("text:w", "text:q", "text:a"), events)
+    }
+
+    @Test
+    fun spacebarDragMovesTheCursorAndDeleteTapDeletes() = onMain {
+        val view = laidOutKeyboard()
+        val grid = view.grid()
+        val (sx, sy) = view.centreOf("key_space")
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN, Triple(0, sx, sy)))
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_MOVE, Triple(0, sx + 200f, sy)))
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_MOVE, Triple(0, sx + 400f, sy)))
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_UP, Triple(0, sx + 400f, sy)))
+        assertTrue(events.isNotEmpty())
+        assertTrue("Dragging must not type a space: $events", events.all { it.startsWith("cursor:") })
+        events.clear()
+        val (dx, dy) = view.centreOf("key_delete")
+        grid.tap(dx, dy)
+        grid.tap(sx, sy)
+        assertEquals(listOf("delete", "text: "), events)
+    }
+
+    @Test
+    fun obscuredTouchesOnTheKeysAreIgnored() = onMain {
+        val view = laidOutKeyboard()
+        val grid = view.grid()
+        val (x, y) = view.centreOf("key_a")
+        val point = Triple(0, x, y)
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN, point, flags = MotionEvent.FLAG_WINDOW_IS_OBSCURED))
+        grid.dispatchTouchEvent(touch(MotionEvent.ACTION_UP, point, flags = MotionEvent.FLAG_WINDOW_IS_OBSCURED))
+        assertTrue(events.isEmpty())
     }
 
     @Test

@@ -3,7 +3,7 @@
 > **Clipboard, Vault & 2FA** for Android, with a privacy keyboard. Encrypted and offline. Part of the [**DotSuite**](https://dotsuite.dev/en) toolkit, and the companion to [DotGhostBoard for Linux](https://dotsuite.dev/en/product/dotghostboard). **[Product page](https://dotsuite.dev/en/product/dotghostboard-android)**
 
 [![Ecosystem - DotSuite](https://img.shields.io/badge/Ecosystem-DotSuite-00b4d8?style=flat-square&labelColor=333333)](https://dotsuite.dev/en)
-![Version](https://img.shields.io/badge/version-1.0.0--beta02-238636?style=flat-square&labelColor=0f0f0f)
+![Version](https://img.shields.io/badge/version-1.0.0--beta03-238636?style=flat-square&labelColor=0f0f0f)
 ![Status](https://img.shields.io/badge/status-beta-00b4d8?style=flat-square&labelColor=0f0f0f)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.3-238636?style=flat-square&labelColor=0f0f0f)
 ![Android](https://img.shields.io/badge/Android-10%2B-238636?style=flat-square&labelColor=0f0f0f)

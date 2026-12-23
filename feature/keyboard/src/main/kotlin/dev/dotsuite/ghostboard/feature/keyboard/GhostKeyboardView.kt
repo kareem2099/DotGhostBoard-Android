@@ -3,7 +3,11 @@ package dev.dotsuite.ghostboard.feature.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -70,7 +74,11 @@ interface KeyboardActions {
     fun onSpecialKey(keyCode: Int) {}
 }
 
-/** Plain views rather than Compose, because a keyboard has to respond instantly. */
+/**
+ * Plain views rather than Compose, because a keyboard has to respond instantly. The key grid
+ * takes every touch itself instead of leaving it to each key, so a tap in the gap between keys
+ * still types and a second finger can come down before the first one lifts.
+ */
 @SuppressLint("ViewConstructor")
 class GhostKeyboardView(context: Context, private val actions: KeyboardActions) : LinearLayout(context) {
     private val handler = Handler(Looper.getMainLooper())
@@ -96,7 +104,7 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         filterTouchesWhenObscured = true
         addView(vaultList)
     }
-    private val keys = LinearLayout(context).apply {
+    private val keys = KeyGrid().apply {
         orientation = VERTICAL
         // Key positions don't mirror, and the Arabic layout is already in its own order.
         layoutDirection = LAYOUT_DIRECTION_LTR
@@ -117,6 +125,26 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
     private var shiftKeyView: TextView? = null
     private var shiftableLetterViews: List<Pair<TextView, String>> = emptyList()
     private var lastShuffledNumbers = false
+    private var shownStrip: StripState? = null
+
+    /** The keys on screen, in the same order as [keyRects]. */
+    private var keyEntries: List<KeyEntry> = emptyList()
+    private var keyRects: List<KeyRect>? = null
+    private val touches = KeyTouches()
+
+    private var previewEntry: KeyEntry? = null
+    private val previewRect = RectF()
+    private val previewKeyBounds = Rect()
+    private val previewFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_POPUP_BG }
+    private val previewBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1).toFloat()
+        color = COLOR_GREEN_BORDER
+    }
+    private val previewText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = COLOR_TEXT
+        textAlign = Paint.Align.CENTER
+    }
 
     enum class ShiftState { OFF, ONCE, LOCKED }
 
@@ -135,6 +163,9 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
     fun setStealthMode(enabled: Boolean) {
         if (stealthMode == enabled) return
         stealthMode = enabled
+        if (enabled) hidePreview()
+        // Chips take their press colour from the mode, so the next strip is built afresh.
+        shownStrip = null
         renderKeys(shuffleNumbers = lastShuffledNumbers)
     }
 
@@ -161,12 +192,16 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
     }
 
     override fun onDetachedFromWindow() {
+        touches.cancelAll()
         hidePopups()
         handler.removeCallbacksAndMessages(null)
         super.onDetachedFromWindow()
     }
 
     fun showStrip(state: StripState) {
+        // The service asks after every key. Rebuilding the same chips each time made typing lag.
+        if (state == shownStrip) return
+        shownStrip = state
         stripRow.removeAllViews()
         when (state) {
             is StripState.Offer -> {
@@ -253,8 +288,11 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
     }
 
     private fun renderKeys(shuffleNumbers: Boolean = false, random: Random? = null) {
+        touches.cancelAll()
         keys.removeAllViews()
+        keyRects = null
         shiftKeyView = null
+        val entries = mutableListOf<KeyEntry>()
         val shiftable = mutableListOf<Pair<TextView, String>>()
         val rows = if (random != null) {
             KeyboardLayouts.rows(page, shiftState != ShiftState.OFF, shuffleNumbers, random)
@@ -268,6 +306,7 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
             }
             row.forEach { key ->
                 val view = keyView(key)
+                entries += KeyEntry(key, view)
                 if (key is Key.Shift) shiftKeyView = view
                 if (page == KeyboardPage.ENGLISH && key is Key.Letter && key.text.length == 1 && key.text[0].isLetter()) {
                     shiftable += view to key.text.lowercase()
@@ -277,6 +316,7 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
             keys.addView(rowView)
         }
         shiftableLetterViews = shiftable
+        keyEntries = entries
     }
 
     /** Updates English letter case and shift glyph in-place without recreating any views. */
@@ -295,7 +335,6 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
     private fun keyView(key: Key): TextView {
         val special = key !is Key.Letter && key !is Key.Space
         val view = TextView(context).apply {
@@ -310,21 +349,18 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
             contentDescription = keyDescription(key)
             isHapticFeedbackEnabled = true
         }
+        // Touches never reach the key itself (see KeyGrid). These listeners serve TalkBack and
+        // other accessibility services, which click a key rather than touch it.
         view.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             press(key, view)
         }
-        when (key) {
-            is Key.Delete -> view.setOnTouchListener(DeleteGestureListener())
-            is Key.Space -> view.setOnTouchListener(SpacebarTrackpadListener())
-            is Key.Letter -> if (key.alts.isNotEmpty()) {
-                view.setOnLongClickListener {
-                    it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    showAltPopup(view, key.alts)
-                    true
-                }
+        if (key is Key.Letter && key.alts.isNotEmpty()) {
+            view.setOnLongClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                showAltPopup(view, key.alts)
+                true
             }
-            else -> Unit
         }
         return view
     }
@@ -407,94 +443,215 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         altPopup = popup
     }
 
-    /** Repeats character delete while held, or deletes a whole word when swiped left. */
-    private inner class DeleteGestureListener : OnTouchListener {
-        private var repeated = false
-        private var wordDeleted = false
-        private var downX = 0f
-        private val swipeThresholdPx = dp(WORD_SWIPE_DP).toFloat()
-        private val repeat = object : Runnable {
-            override fun run() {
-                if (wordDeleted) return
-                repeated = true
-                actions.onDelete()
-                handler.postDelayed(this, DELETE_REPEAT_MS)
+    private fun keyAt(x: Float, y: Float): KeyEntry? {
+        val rects = keyRects ?: keyEntries.map { entry ->
+            val row = entry.view.parent as View
+            KeyRect(
+                left = (row.left + entry.view.left).toFloat(),
+                top = (row.top + entry.view.top).toFloat(),
+                right = (row.left + entry.view.right).toFloat(),
+                bottom = (row.top + entry.view.bottom).toFloat(),
+            )
+        }.also { keyRects = it }
+        return keyEntries.getOrNull(KeyHitTest.nearest(rects, x, y))
+    }
+
+    /** Shows the pressed letter above the finger, drawn in this view so no window is made. */
+    private fun showPreview(entry: KeyEntry) {
+        if (stealthMode || entry.view.width == 0) return
+        previewEntry = entry
+        previewKeyBounds.set(0, 0, entry.view.width, entry.view.height)
+        offsetDescendantRectToMyCoords(entry.view, previewKeyBounds)
+        val bubbleWidth = maxOf(previewKeyBounds.width() * PREVIEW_WIDTH_RATIO, dp(PREVIEW_MIN_WIDTH_DP).toFloat())
+        val bubbleHeight = dp(PREVIEW_HEIGHT_DP).toFloat()
+        val left = (previewKeyBounds.exactCenterX() - bubbleWidth / 2).coerceIn(0f, maxOf(0f, width - bubbleWidth))
+        val top = maxOf(0f, previewKeyBounds.top - bubbleHeight + dp(PREVIEW_OVERLAP_DP))
+        previewRect.set(left, top, left + bubbleWidth, top + bubbleHeight)
+        invalidate()
+    }
+
+    private fun hidePreview() {
+        if (previewEntry == null) return
+        previewEntry = null
+        invalidate()
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        val entry = previewEntry ?: return
+        val radius = dp(10).toFloat()
+        canvas.drawRoundRect(previewRect, radius, radius, previewFill)
+        canvas.drawRoundRect(previewRect, radius, radius, previewBorder)
+        // Read the label from the view, so Shift's in-place case change shows here too.
+        val label = entry.view.text
+        previewText.textSize = sp(if (label.length > 2) PREVIEW_LONG_TEXT_SP else PREVIEW_TEXT_SP)
+        val baseline = previewRect.centerY() - (previewText.descent() + previewText.ascent()) / 2
+        canvas.drawText(label, 0, label.length, previewRect.centerX(), baseline, previewText)
+    }
+
+    /** One key on screen and the view that draws it. */
+    private class KeyEntry(val key: Key, val view: TextView)
+
+    /** The rows of keys. It handles their touches itself, see [KeyTouches]. */
+    @SuppressLint("ViewConstructor")
+    private inner class KeyGrid : LinearLayout(context) {
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            // The same tapjacking check a view makes before it handles a touch.
+            if (!onFilterTouchEventForSecurity(event)) {
+                touches.cancelAll()
+                return false
             }
+            touches.onTouch(event)
+            return true
         }
 
-        override fun onTouch(view: View, event: MotionEvent): Boolean {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    repeated = false
-                    wordDeleted = false
-                    downX = event.x
-                    handler.postDelayed(repeat, DELETE_REPEAT_DELAY_MS)
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (!wordDeleted && downX - event.x >= swipeThresholdPx) {
-                        handler.removeCallbacks(repeat)
-                        wordDeleted = true
-                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        actions.onDeleteWord()
-                        return true
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    handler.removeCallbacks(repeat)
-                    if (repeated || wordDeleted) {
-                        view.isPressed = false
-                        return true
-                    }
-                }
-            }
-            return false
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            keyRects = null
         }
     }
 
-    /** Horizontal drag on the spacebar moves the cursor like a trackpad; tap still inserts space. */
-    private inner class SpacebarTrackpadListener : OnTouchListener {
-        private var downX = 0f
-        private var lastX = 0f
-        private var dragging = false
-        private var remainderPx = 0f
-        private val stepPx = dp(CURSOR_STEP_DP).toFloat()
+    /**
+     * Turns touches on the key grid into key presses.
+     *
+     * - Each finger is tracked on its own. When a new finger comes down, keys still held are
+     *   typed straight away, so fast rolling taps come out in the order they were pressed.
+     * - A tap types the key closest to where it landed, and a finger that slides a little
+     *   still types it: nothing is cancelled by touch slop as a plain click would be.
+     * - Holding a letter with alternatives shows them, holding delete repeats it, swiping left
+     *   on delete deletes a word and dragging on the spacebar moves the cursor.
+     */
+    private inner class KeyTouches {
+        private val pointers = LinkedHashMap<Int, Pointer>()
+        private val longPressMs = ViewConfiguration.getLongPressTimeout().toLong()
+        private val wordSwipePx = dp(WORD_SWIPE_DP).toFloat()
+        private val cursorStepPx = dp(CURSOR_STEP_DP).toFloat()
+        private val spaceDragStartPx = maxOf(touchSlop, dp(SPACE_DRAG_START_DP)).toFloat()
 
-        override fun onTouch(view: View, event: MotionEvent): Boolean {
+        private inner class Pointer(val entry: KeyEntry, val downX: Float) {
+            /** True once this finger's key has been typed or turned into a gesture. */
+            var done = false
+            var dragging = false
+            var wordDeleted = false
+            var lastX = downX
+            var remainderPx = 0f
+            val hold = Runnable { onHold(this) }
+        }
+
+        fun onTouch(event: MotionEvent) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = event.x
-                    lastX = event.x
-                    dragging = false
-                    remainderPx = 0f
+                    // A new gesture. Anything left from an earlier one was never lifted, so it
+                    // is dropped rather than typed.
+                    cancelAll()
+                    down(event, event.actionIndex)
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    val totalDx = event.x - downX
-                    if (!dragging && abs(totalDx) >= touchSlop) {
-                        dragging = true
-                        lastX = event.x
-                        remainderPx = 0f
-                    }
-                    if (dragging) {
-                        val delta = event.x - lastX
-                        lastX = event.x
-                        val (steps, rest) = KeyboardSecurity.cursorSteps(remainderPx + delta, stepPx)
-                        remainderPx = rest
-                        if (steps != 0) {
-                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            actions.onCursorMove(steps)
-                        }
-                        return true
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (dragging) {
-                        dragging = false
-                        view.isPressed = false
-                        return true
-                    }
-                }
+                MotionEvent.ACTION_POINTER_DOWN -> down(event, event.actionIndex)
+                MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) move(event.getPointerId(i), event.getX(i))
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> up(event.getPointerId(event.actionIndex))
+                MotionEvent.ACTION_CANCEL -> cancelAll()
             }
-            return false
+        }
+
+        fun cancelAll() {
+            val held = pointers.values.toList()
+            pointers.clear()
+            held.forEach(::release)
+        }
+
+        private fun down(event: MotionEvent, index: Int) {
+            hidePopups()
+            // Type what the other fingers are holding first. This may switch pages (a page key
+            // held while tapping another), so the new key is looked up only afterwards.
+            for ((id, held) in pointers.entries.toList()) {
+                if (pointers[id] !== held) continue
+                pointers.remove(id)
+                finish(held)
+            }
+            val x = event.getX(index)
+            val entry = keyAt(x, event.getY(index)) ?: return
+            val pointer = Pointer(entry, x)
+            pointers[event.getPointerId(index)] = pointer
+            entry.view.isPressed = true
+            entry.view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            val key = entry.key
+            if (key is Key.Letter) {
+                showPreview(entry)
+                if (key.alts.isNotEmpty()) handler.postDelayed(pointer.hold, longPressMs)
+            } else if (key is Key.Delete) {
+                handler.postDelayed(pointer.hold, DELETE_REPEAT_DELAY_MS)
+            }
+        }
+
+        private fun move(id: Int, x: Float) {
+            val pointer = pointers[id] ?: return
+            when (pointer.entry.key) {
+                is Key.Space -> moveCursor(pointer, x)
+                is Key.Delete -> if (!pointer.wordDeleted && pointer.downX - x >= wordSwipePx) {
+                    handler.removeCallbacks(pointer.hold)
+                    pointer.wordDeleted = true
+                    pointer.done = true
+                    pointer.entry.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    actions.onDeleteWord()
+                }
+                else -> Unit
+            }
+        }
+
+        private fun moveCursor(pointer: Pointer, x: Float) {
+            if (!pointer.dragging) {
+                if (abs(x - pointer.downX) < spaceDragStartPx) return
+                pointer.dragging = true
+                pointer.done = true
+                pointer.lastX = x
+                pointer.remainderPx = 0f
+                return
+            }
+            val delta = x - pointer.lastX
+            pointer.lastX = x
+            val (steps, rest) = KeyboardSecurity.cursorSteps(pointer.remainderPx + delta, cursorStepPx)
+            pointer.remainderPx = rest
+            if (steps != 0) {
+                pointer.entry.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                actions.onCursorMove(steps)
+            }
+        }
+
+        private fun up(id: Int) {
+            val pointer = pointers.remove(id) ?: return
+            finish(pointer)
+        }
+
+        /** Types the finger's key unless a gesture already used it, then lets it go. */
+        private fun finish(pointer: Pointer) {
+            release(pointer)
+            if (!pointer.done) {
+                pointer.done = true
+                press(pointer.entry.key, pointer.entry.view)
+            }
+        }
+
+        private fun release(pointer: Pointer) {
+            handler.removeCallbacks(pointer.hold)
+            pointer.entry.view.isPressed = false
+            if (previewEntry === pointer.entry) hidePreview()
+        }
+
+        private fun onHold(pointer: Pointer) {
+            when (val key = pointer.entry.key) {
+                is Key.Delete -> {
+                    pointer.done = true
+                    actions.onDelete()
+                    handler.postDelayed(pointer.hold, DELETE_REPEAT_MS)
+                }
+                is Key.Letter -> {
+                    pointer.done = true
+                    pointer.entry.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    hidePreview()
+                    showAltPopup(pointer.entry.view, key.alts)
+                }
+                else -> Unit
+            }
         }
     }
 
@@ -622,6 +779,12 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         resources.displayMetrics,
     ).toInt()
 
+    private fun sp(value: Float): Float = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_SP,
+        value,
+        resources.displayMetrics,
+    )
+
     private companion object {
         const val KEY_HEIGHT_DP = 46
         const val STRIP_HEIGHT_DP = 42
@@ -635,6 +798,13 @@ class GhostKeyboardView(context: Context, private val actions: KeyboardActions) 
         const val CURSOR_STEP_DP = 14
         const val DELETE_REPEAT_DELAY_MS = 400L
         const val DELETE_REPEAT_MS = 60L
+        const val SPACE_DRAG_START_DP = 18
+        const val PREVIEW_HEIGHT_DP = 52
+        const val PREVIEW_MIN_WIDTH_DP = 44
+        const val PREVIEW_OVERLAP_DP = 6
+        const val PREVIEW_WIDTH_RATIO = 1.25f
+        const val PREVIEW_TEXT_SP = 26f
+        const val PREVIEW_LONG_TEXT_SP = 18f
 
         // Refined Ghost Dark palette matching :core:ui.
         val COLOR_BACKGROUND = Color.parseColor("#0B0D0E")

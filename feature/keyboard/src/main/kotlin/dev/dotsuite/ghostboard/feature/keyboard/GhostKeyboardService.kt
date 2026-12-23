@@ -63,6 +63,7 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
     private var clips: List<ClipItem> = emptyList()
     private var locked = true
     private var offer: PendingOffer? = null
+    private var windowSecure: Boolean? = null
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { readClipboard(isNewCopy = true) }
 
@@ -431,10 +432,15 @@ class GhostKeyboardService : InputMethodService(), KeyboardActions {
             hasOffer = offer != null,
             hasTypedPassword = typedPassword != null,
         )
-        if (secure) {
-            window?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // Changing window flags relayouts the window, so only do it when the answer changes.
+        val imeWindow = window?.window
+        if (imeWindow != null && secure != windowSecure) {
+            windowSecure = secure
+            if (secure) {
+                imeWindow.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                imeWindow.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
         }
 
         if (vaultOpen && KeyboardSecurity.canAccessVault(locked, field)) {

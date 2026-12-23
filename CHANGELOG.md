@@ -9,6 +9,20 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0-beta03]
+
+A faster keyboard for fast typists.
+
+### Changed
+
+- **Faster keyboard for fast typists.** The key grid handles every touch itself: a tap in the gap between two keys types the closer one, a finger that slides a little still types its key, and a second finger can come down before the first lifts, with the keys typed in the order they were pressed (holding Shift while tapping a letter gives a capital). A preview bubble shows the pressed letter, except in password and private fields.
+- The keyboard no longer rebuilds its clip row or re-applies its window flags after every key, which made fast typing stutter.
+- Dragging the spacebar to move the cursor starts after a slightly longer drag (18dp), so a quick tap on space isn't mistaken for a drag.
+
+## [1.0.0-beta02]
+
+Offline Disaster Recovery Architecture — survives lost/stolen phones and accidental uninstalls with zero network permissions.
+
 ### Added
 
 - **Built-in authenticator (2FA codes).** A new **2FA** tab shows each account's live code with a countdown ring; it turns red in the last 5 seconds and shows the next code. Tap a code to copy it; it is cleared from the clipboard after 30 seconds. Same format and behavior as DotGhostBoard for Linux 2.2.0.
@@ -20,17 +34,6 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **Master password before secrets leave the app:** sending to a computer, exporting, or showing an account's QR code asks for the master password again (not again for 2 minutes; three wrong passwords lock the app).
 - **Codes in the keyboard.** The keyboard's Vault panel types a 2FA account's current code, never its setup link, straight into the field without the clipboard. In fields that look like a sign-in code field, 2FA accounts are listed first.
 - **QR bridge with DotGhostBoard for Linux, no network.** **2FA → Scan QR** reads the codes the computer shows under **Send to phone**, then asks for the 10-character transfer code. **2FA → ⋯ → Send to computer** shows the transfer code, then QR codes the computer's webcam reads. Transfers are encrypted with the transfer code (scrypt + AES-256-GCM), which is never inside the QR codes, and expire after 10 minutes. The app still has no internet permission.
-
-### Changed
-
-- 2FA accounts live in their own tab and no longer appear in the Vault list.
-
-## [1.0.0-beta02]
-
-Offline Disaster Recovery Architecture — survives lost/stolen phones and accidental uninstalls with zero network permissions.
-
-### Added
-
 - **Dual-unlock Disaster Recovery `.vault` (`DGBR` v1):** envelope-encrypted backup reusing the device's authenticated `KeySlots` (Master Password + Recovery Kit) with a per-file HKDF salt (`HKDF(RootKey, file_salt)`). Writes in milliseconds with zero cached passwords, and decrypts on any fresh device with **either** the Master Password **or** the Recovery Kit, while preserving 100% backward compatibility with Linux `.vault` v1 & v2 (`DGBV`).
 - **Auto-Backup Mirror Folder (Android SAF):** select any folder on the phone, a USB-C flash drive, SD card, or Syncthing directory once via `OpenDocumentTree`; DotGhostBoard automatically maintains an encrypted `dotghostboard-auto.vault` mirror whenever Vault secrets or pinned clips change — with zero network or legacy storage permissions.
 - **Pinned Clipboard History in backups:** optionally include pinned clips alongside Vault secrets in Disaster Recovery `.vault` exports and auto-mirrors.
@@ -41,6 +44,10 @@ Offline Disaster Recovery Architecture — survives lost/stolen phones and accid
 - **Anti-theft Auto-Wipe (opt-in):** optional setting to erase the local Vault and keys after 10 consecutive wrong password attempts while leaving external `.vault` backups untouched.
 - **Local Security & Intrusion Audit Log:** privacy-safe timestamped ring buffer of unlocks, failed intrusion attempts (with unseen-failure alert banner), key rotations, and backup sync/verify events.
 - **Backup Health status banner:** real-time status indicator in Settings (Auto-backup synced, up to date, unsaved changes, USB/folder unavailable, or never backed up).
+
+### Changed
+
+- 2FA accounts live in their own tab and no longer appear in the Vault list.
 
 ## [1.0.0-beta01]
 
@@ -91,7 +98,8 @@ First alpha. Covers the v1.0.0 "Wraith" and v1.1.0 "Banshee" roadmap milestones.
 - Live sync with the Linux app isn't available yet. It's planned for v1.2.0.
 - Clipboard clearing after 30 seconds is best effort, because Android may stop the app first.
 
-[Unreleased]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta02...HEAD
+[Unreleased]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta03...HEAD
+[1.0.0-beta03]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta02...v1.0.0-beta03
 [1.0.0-beta02]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-beta01...v1.0.0-beta02
 [1.0.0-beta01]: https://github.com/kareem2099/DotGhostBoard-Android/compare/v1.0.0-alpha01...v1.0.0-beta01
 [1.0.0-alpha01]: https://github.com/kareem2099/DotGhostBoard-Android/releases/tag/v1.0.0-alpha01
