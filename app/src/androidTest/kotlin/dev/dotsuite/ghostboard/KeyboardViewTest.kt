@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.dotsuite.ghostboard.feature.keyboard.GhostKeyboardView
 import dev.dotsuite.ghostboard.feature.keyboard.KeyboardActions
+import dev.dotsuite.ghostboard.feature.keyboard.KeyboardLanguage
 import dev.dotsuite.ghostboard.feature.keyboard.KeyboardLayouts
 import dev.dotsuite.ghostboard.feature.keyboard.KeyboardPage
 import dev.dotsuite.ghostboard.feature.keyboard.PanelImage
@@ -362,7 +363,42 @@ class KeyboardViewTest {
             view.showPage(KeyboardPage.ENGLISH)
             view.showVault("mai", listOf(VaultEntry("1", "Mail account"), VaultEntry("2", "Main server")))
             shot(view, "k4_vault")
+
+            val languages = GhostKeyboardView(context, actions)
+            languages.setLanguages(KeyboardLanguage.entries)
+            languages.showStrip(
+                StripState.Ready(false, listOf(StripClip("1", "Meeting at 10:30")), false, canShowImages = true),
+            )
+            languages.showPage(KeyboardPage.RUSSIAN)
+            shot(languages, "k5_russian")
+            languages.showPage(KeyboardPage.FRENCH)
+            shot(languages, "k6_french")
+            languages.showPage(KeyboardPage.GERMAN)
+            shot(languages, "k7_german")
+
+            val gallery = GhostKeyboardView(context, actions)
+            gallery.showStrip(StripState.Ready(false, emptyList(), false, canShowImages = true))
+            gallery.click("images")
+            val colors = listOf(0xFF1E88E5, 0xFF43A047, 0xFFFB8C00, 0xFF8E24AA, 0xFF00ACC1, 0xFFE53935, 0xFF3949AB, 0xFF7CB342)
+            gallery.showImages(
+                colors.mapIndexed { index, color -> PanelImage("$index", sampleThumbnail(color.toInt(), index), pinned = index == 0) },
+                savingOn = true,
+            )
+            shot(gallery, "k8_images")
         }
+    }
+
+    /** A made-up picture for the screenshots: a sky, a hill and a sun or a moon. */
+    private fun sampleThumbnail(sky: Int, seed: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(256, 192, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(sky)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.color = if (seed % 2 == 0) 0xFFFFEB3B.toInt() else 0xFFF5F5F5.toInt()
+        canvas.drawCircle(70f + seed * 18f, 60f, 26f, paint)
+        paint.color = 0x99000000.toInt()
+        canvas.drawOval(-60f, 120f + seed * 4f, 320f, 320f, paint)
+        return bitmap
     }
 
     private fun shot(view: View, name: String) {
